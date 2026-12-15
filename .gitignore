@@ -47,3 +47,5 @@ yarn-error.*
 # IDE & editors
 .vscode/
 .claude/
+
+Thumbs.db
