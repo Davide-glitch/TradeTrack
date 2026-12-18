@@ -1,0 +1,73 @@
+%% TradeTrack: A3 POSTER architecture (hand-draw this on A3 landscape)
+%% More detail than the A4 overview, less than the full 90-box diagram.
+%% Box and arrow order is tuned so no arrow crosses a box (do not reorder).
+flowchart TB
+  USER(["Trader"])
+
+  subgraph PHONE["MOBILE APP: React Native"]
+    direction TB
+    SCREENS["Screens (Expo Router, src/app)<br/>Dashboard, Journal, Analytics, Sessions,<br/>Coach, AI Agent, Session details"]
+    COMP["UI components<br/>TradeEditor, CheckInForm, coaching card,<br/>market panels, charts, AnalysisPanel"]
+    STATE["JournalProvider + hooks<br/>React Context: trades, sessions, check-ins,<br/>coach settings, real / demo mode"]
+    LOGIC["Business logic (utils)<br/>statistics, anti-tilt coach rules,<br/>RSI / SMA / EMA / MACD"]
+    FEEDS["Market feeds (services)<br/>Binance, Kraken, Forex, Gold<br/>polling 30 s, cancel, cooldown"]
+    AICLIENT["AI client (services)<br/>POST /v1/analysis<br/>validates the answer again"]
+    DAL["db/database.ts: data-access layer<br/>one connection, queue, migrations v0 to v3,<br/>validation, parameterized SQL"]
+    SQLITE[("SQLite: tradetrack.db (expo-sqlite)<br/>trades, sessions, session_check_ins,<br/>coach_preferences, coach_session_state")]
+    SCREENS --> STATE
+    SCREENS --> COMP
+    STATE --> DAL
+    DAL -->|"SQL"| SQLITE
+    COMP --> AICLIENT
+    COMP --> LOGIC
+    COMP --> FEEDS
+    COMP -->|"save / edit / delete"| DAL
+  end
+
+  subgraph CF["BACKEND: Cloudflare Workers (serverless)"]
+    direction TB
+    ROUTER["Worker: tradetrack-market-data<br/>GET /health<br/>POST /v1/analysis<br/>GET /v1/gold/history"]
+    SEC{{"Secrets<br/>GROQ_API_KEY, AI_ACCESS_CODE,<br/>GOLD_API_KEY"}}
+    DOG["Durable Object GoldHistory<br/>1 upstream call/hour, 24 h cache"]
+    DOA["Durable Object MarketAnalysis<br/>access-code check, 20 AI calls/day,<br/>indicators, AI answer validation"]
+    DOS[("Durable Object storage<br/>AI cache per market, quota,<br/>price-history cache")]
+    ROUTER --> DOG
+    ROUTER --> DOA
+    SEC -.-> ROUTER
+    DOA --> DOS
+    DOG --> DOS
+  end
+
+  MK["PUBLIC MARKET-DATA APIs (HTTPS, no keys)<br/>Binance: BTC, ETH in USDT<br/>Kraken: BTC, ETH in USD<br/>Frankfurter: EUR/USD, GBP/USD, USD/JPY daily<br/>Gold-API: XAU/USD spot (history needs key)"]
+
+  subgraph AIP["AI PROVIDER"]
+    GROQ["Groq AI API<br/>LLM openai/gpt-oss-20b<br/>(API key only on backend)"]
+  end
+
+  subgraph DEV["BUILD AND DEPLOY"]
+    direction LR
+    GH["GitHub repository"]
+    EAS["EAS Build (Expo cloud)"]
+    APK["TradeTrack.apk"]
+    WR["Wrangler CLI deploy"]
+    GH --> EAS --> APK
+    GH --> WR
+  end
+
+  USER -->|"taps"| SCREENS
+  FEEDS -->|"1. prices every 30 s"| MK
+  AICLIENT -->|"2. HTTPS POST + access code"| ROUTER
+  DOA --->|"3. price history"| MK
+  DOG --->|"gold history"| MK
+  DOA -->|"4. prompt + JSON schema"| GROQ
+  APK -.->|"install"| SCREENS
+  WR -.->|"deploy"| CF
+
+  classDef local fill:#a32828,stroke:#f85149,color:#ffffff
+  classDef cloud fill:#f38020,stroke:#b35a00,color:#ffffff
+  classDef ext fill:#eaeef2,stroke:#57606a,color:#1b1f24
+  classDef dev fill:#ddf4ff,stroke:#0969da,color:#1b1f24
+  class DAL,SQLITE local
+  class ROUTER,DOA,DOG,DOS cloud
+  class MK,GROQ ext
+  class GH,EAS,APK,WR dev

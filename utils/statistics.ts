@@ -1,4 +1,4 @@
-import type { Trade, TradingSession } from '../db/database';
+import type { Trade, TradingSession } from '../services/journalApi';
 import { localDateKey } from './trades';
 
 export type Timeframe = 'ALL' | 'MONTH' | 'WEEK';

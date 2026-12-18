@@ -24,12 +24,12 @@ yarn-error.log*
 /.aws/
 /ios/
 /android/
-backend/.wrangler/
-backend/.dev.vars*
 
 # Backend secrets and development-only files never enter the Android build archive.
-backend/
 tests/
 docs/
 *.apk
 *.aab
+
+# The ASP.NET Core server is deployed separately, never inside the app build.
+server/

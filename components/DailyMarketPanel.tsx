@@ -70,9 +70,9 @@ export function DailyMarketPanel({ category }: { category: 'Gold' | 'Forex' }) {
         <DailyChart history={history} currency={details.currency} />
       </> : <Text style={ui.muted}>{loading ? 'Loading daily history…' : 'Daily history unavailable. No replacement prices are generated.'}</Text>}
       {historyError && <Text accessibilityRole="alert" style={ui.red}>{historyError}</Text>}
-      {category === 'Gold' && <Text style={ui.muted}>Completed UTC days only. Daily averages are distinct from spot prices and daily closes. History needs the optional backend’s free Gold API key; no key belongs in the mobile app.</Text>}
+      {category === 'Gold' && <Text style={ui.muted}>Completed UTC days only. Daily averages are distinct from spot prices and daily closes. History needs the free Gold-API key on the TradeTrack server; no key belongs in the mobile app.</Text>}
     </View>
     {category === 'Forex' && <AnalysisPanel key={pair} market={{ source: 'frankfurter', pair }} />}
-    <Text style={ui.muted}>Source: {details.source}. All requests use public market data; your journal and coaching data remain on your device.</Text>
+    <Text style={ui.muted}>Source: {details.source}. Prices are public market data; your journal and coaching data are stored with your account on the TradeTrack server and are never sent to market data providers.</Text>
   </ScrollView>;
 }

@@ -1,0 +1,53 @@
+%% TradeTrack: local SQLite database (tradetrack.db, PRAGMA user_version = 3)
+%% Paste into https://mermaid.live to render.
+erDiagram
+    sessions ||--o{ trades : "groups (trades.session_id)"
+    sessions ||--o{ session_check_ins : "before and after feelings"
+    sessions ||--o| coach_session_state : "coach break / dismissed alert"
+
+    sessions {
+        INTEGER id PK "AUTOINCREMENT"
+        TEXT start_time "NOT NULL, ISO 8601"
+        TEXT end_time "NULL while active"
+        REAL duration "seconds, NULL while active"
+        TEXT status "active or completed; UNIQUE INDEX one_active_session WHERE status = active"
+    }
+
+    trades {
+        INTEGER id PK "AUTOINCREMENT"
+        TEXT instrument "NOT NULL, e.g. XAU/USD"
+        TEXT direction "BUY or SELL"
+        REAL entryPrice "NOT NULL, greater than 0"
+        REAL exitPrice "NOT NULL, greater than 0"
+        REAL positionSize "NOT NULL, greater than 0"
+        REAL pnl "NOT NULL, profit or loss entered by user"
+        TEXT session "market session label (legacy, demo)"
+        TEXT strategy "NOT NULL"
+        TEXT emotion "NOT NULL, one of 6 moods"
+        INTEGER durationMinutes "NOT NULL, 0 or more"
+        TEXT tradeDate "NOT NULL, YYYY-MM-DD local"
+        TEXT notes "optional"
+        INTEGER isDemo "0 = my trade, 1 = demo example"
+        INTEGER session_id FK "REFERENCES sessions(id), INDEX trades_session_id"
+        TEXT timestamp "ISO 8601, must be inside its session"
+    }
+
+    session_check_ins {
+        INTEGER session_id PK, FK "REFERENCES sessions(id)"
+        TEXT phase PK "before or after"
+        TEXT mood "Calm, Confident, Excited, Nervous, Stressed, Frustrated"
+        INTEGER stress "CHECK 1 to 5"
+        TEXT notes "default empty, max 1000 chars"
+        TEXT recorded_at "NOT NULL, ISO 8601"
+    }
+
+    coach_session_state {
+        INTEGER session_id PK, FK "REFERENCES sessions(id)"
+        TEXT dismissed_key "which coaching alert was dismissed"
+        TEXT break_until "end of 5-minute break, ISO 8601"
+    }
+
+    coach_preferences {
+        INTEGER id PK "CHECK id = 1 (single row)"
+        TEXT value "JSON: frequentTrades, windowMinutes, consecutiveLosses, longSessionMinutes"
+    }

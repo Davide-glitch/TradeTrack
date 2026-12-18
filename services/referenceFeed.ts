@@ -1,7 +1,7 @@
 import { fetchReferenceMarket, type ReferenceOptions, type ReferencePair, type ReferenceSnapshot } from './referenceMarkets';
 
 export interface ReferenceFeedState extends ReferenceSnapshot { pair: ReferencePair; loading: boolean; retryAt: number }
-// Screen-memory caches retain real observations through category switches. No SQLite migrations.
+// Screen-memory caches retain real observations through category switches; nothing here is stored in the database.
 const saved = new Map<ReferencePair, ReferenceFeedState>();
 const cooldowns = { gold: 0, forex: 0 };
 export class ReferenceFeed {

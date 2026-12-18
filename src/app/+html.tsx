@@ -34,12 +34,8 @@ export default function Root({ children }: { children: ReactNode }) {
   );
 }
 
+// The app always renders its dark theme, so the page background matches it in every color scheme.
 const responsiveBackground = `
 body {
-  background-color: #fff;
-}
-@media (prefers-color-scheme: dark) {
-  body {
-    background-color: #000;
-  }
+  background-color: #0d1117;
 }`;

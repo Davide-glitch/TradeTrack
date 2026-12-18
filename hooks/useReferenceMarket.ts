@@ -3,11 +3,12 @@ import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { ReferenceFeed, type ReferenceFeedState } from '@/services/referenceFeed';
 import type { ReferencePair } from '@/services/referenceMarkets';
+import { apiBaseUrl } from '@/services/apiClient';
 
 export function useReferenceMarket(initialPair: ReferencePair) {
   const [state, setState] = useState<ReferenceFeedState>({ pair: initialPair, loading: false, retryAt: 0 });
   const [feed] = useState(() => new ReferenceFeed(initialPair, setState, {
-    backendUrl: process.env.EXPO_PUBLIC_MARKET_BACKEND_URL,
+    backendUrl: apiBaseUrl(), // gold history comes from GET /api/markets/gold/history
   }));
   useFocusEffect(useCallback(() => {
     let timer: ReturnType<typeof setInterval> | undefined;

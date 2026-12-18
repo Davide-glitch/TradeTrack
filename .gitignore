@@ -24,6 +24,12 @@ yarn-error.log*
 /.aws/
 /ios/
 /android/
-backend/.wrangler/
-backend/.dev.vars*
 /TradeTrack.zip
+
+# ASP.NET Core server build output
+server/**/bin/
+server/**/obj/
+server/**/TestResults/
+
+# Local demo account for this laptop's database (has a password): never commit
+server/DEMO-ACCOUNT.md

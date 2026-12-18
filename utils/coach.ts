@@ -1,4 +1,4 @@
-import type { SessionCheckIn, Trade, TradingSession } from '../db/database';
+import type { SessionCheckIn, Trade, TradingSession } from '../services/journalApi';
 import { localDateKey } from './trades';
 
 export const MOODS = ['Calm', 'Confident', 'Excited', 'Nervous', 'Stressed', 'Frustrated'] as const;

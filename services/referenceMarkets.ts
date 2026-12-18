@@ -74,7 +74,9 @@ export function parseGoldHistory(value: unknown): Observation[] {
 }
 export function referenceIsStale(quote: ReferenceQuote, now: number, error?: string) {
   const sourceTime = Date.parse(quote.asOf);
-  return !!error || now < quote.fetchedAt || now < sourceTime || now - quote.fetchedAt > (quote.kind === 'spot' ? 60000 : 86400000)
+  // A daily reference date may be one day ahead of UTC (provider time zone); a spot timestamp may not be in the future.
+  const aheadAllowed = quote.kind === 'spot' ? 0 : 86400000;
+  return !!error || now < quote.fetchedAt || now + aheadAllowed < sourceTime || now - quote.fetchedAt > (quote.kind === 'spot' ? 60000 : 86400000)
     || now - sourceTime > (quote.kind === 'spot' ? 120000 : 5 * 86400000);
 }
 export async function requestPublicJson(url: string, options: ReferenceOptions = {}): Promise<unknown> {
@@ -109,6 +111,9 @@ export async function fetchReferenceMarket(pair: ReferencePair, options: Referen
   const sourcePair = pair === 'USD/EUR' ? 'EUR/USD' : pair;
   const [base, quote] = sourcePair.split('/');
   const end = new Date(now()).toISOString().slice(0, 10);
+  // The provider labels its newest daily rate in a time zone ahead of UTC (e.g. already "tomorrow" in the UTC evening),
+  // so the latest rate may be dated one day after today's UTC date. Anything later is rejected as invalid.
+  const latestAllowed = new Date(now() + 86400000).toISOString().slice(0, 10);
   const start = new Date(now() - 45 * 86400000).toISOString().slice(0, 10);
   const forexUrl = `https://api.frankfurter.dev/v2/rates?base=${base}&quotes=${quote}`;
   await Promise.all((['quote', 'history'] as const).map(async resource => {
@@ -118,7 +123,7 @@ export async function fetchReferenceMarket(pair: ReferencePair, options: Referen
         if (pair === 'XAU/USD') result.quote = parseGoldQuote(payload, now());
         else {
           const rows = parseForex(payload, pair);
-          if (rows.length !== 1 || rows[0].date > end) throw new Error('Invalid latest daily reference rate.');
+          if (rows.length !== 1 || rows[0].date > latestAllowed) throw new Error('Invalid latest daily reference rate.');
           result.quote = { value: rows[0].value, asOf: rows[0].date, fetchedAt: now(), kind: 'daily-reference' };
         }
       } else {
@@ -128,12 +133,12 @@ export async function fetchReferenceMarket(pair: ReferencePair, options: Referen
         }
         let url = `${forexUrl}&from=${start}&to=${end}`;
         if (pair === 'XAU/USD') {
-          if (!options.backendUrl) throw new Error('Daily Gold averages need the optional free backend. Spot prices are available without setup. See docs/market-testing.md.');
+          if (!options.backendUrl) throw new Error('Daily Gold averages come from the TradeTrack server. Spot prices are available without it.');
           const backend = new URL(options.backendUrl);
-          if (backend.protocol !== 'https:' || backend.username || backend.password || backend.search || backend.hash || backend.pathname !== '/') {
-            throw new Error('Gold history backend must be an HTTPS origin without credentials, a path, or query parameters.');
+          if (!['http:', 'https:'].includes(backend.protocol) || backend.username || backend.password || backend.search || backend.hash || backend.pathname !== '/') {
+            throw new Error('Gold history server must be an http(s) origin without credentials, a path, or query parameters.');
           }
-          url = `${backend.origin}/v1/gold/history`;
+          url = `${backend.origin}/api/markets/gold/history`;
         }
         const payload = await requestPublicJson(url, options);
         const points = pair === 'XAU/USD' ? parseGoldHistory(payload) : parseForex(payload, pair);

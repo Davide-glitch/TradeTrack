@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="TradeTrack.Api.Tests/TradeTrack.Api.Tests.csproj" />
+  <Project Path="TradeTrack.Api/TradeTrack.Api.csproj" />
+</Solution>

@@ -2,14 +2,16 @@ import { useTrades } from '@/hooks/useTrades';
 import { localDateKey } from '@/utils/trades';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { resetToDemoTrades } from '@/db/database';
+import { resetToDemoTrades } from '@/services/journalApi';
 import { router } from 'expo-router';
 import { useNow } from '@/hooks/useNow';
+import { useAuth } from '@/hooks/AuthProvider';
 import { Button, DataSourceSwitch, PnlChart } from '@/components/TradingUI';
 import { duration, filterTrades, money, summarize, tradeSessionLabel, tradeTime, tradingSeconds, type Timeframe } from '@/utils/statistics';
 
 export default function HomeScreen() {
   const { trades, sessions, mode, refresh, loading } = useTrades();
+  const { user, logout } = useAuth();
   const now = useNow(mode === 'real' && sessions.some(session => session.status === 'active'));
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState('');
@@ -27,10 +29,14 @@ export default function HomeScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+      <View style={[styles.sectionCard, styles.accountRow]}>
+        <Text style={styles.goalText}>Signed in as <Text style={{ fontWeight: '700', color: '#f0f6fc' }}>{user?.displayName}</Text> · {user?.email}</Text>
+        <Button title="Log out" secondary onPress={() => void logout()} />
+      </View>
       <View style={{ marginBottom: 14 }}><DataSourceSwitch /></View>
       <View style={[styles.sectionCard, { gap: 8 }]}>
         <Text style={styles.sectionTitle}>AI Trading Agent</Text>
-        <Text style={styles.goalText}>Explore Binance (USDT) and Kraken (USD) market snapshots and hourly price history.</Text>
+        <Text style={styles.goalText}>Explore Crypto (Binance USDT, Kraken USD), Gold (XAU/USD) and Forex reference rates, with optional online AI analysis.</Text>
         <Button title="Open AI Trading Agent" secondary onPress={() => router.push('/agent')} />
       </View>
       <View style={styles.filterRow}>
@@ -146,6 +152,7 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0d1117', padding: 16 },
+  accountRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   filterRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
   filterBtn: { flex: 1, paddingVertical: 8, backgroundColor: '#161b22', borderRadius: 6, alignItems: 'center', borderWidth: 1, borderColor: '#30363d' },
   filterBtnActive: { backgroundColor: '#1f6feb', borderColor: '#58a6ff' },

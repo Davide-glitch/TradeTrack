@@ -1,7 +1,7 @@
 import { DEFAULT_COACH_PREFERENCES, type CoachPreferences } from '@/utils/coach';
-import { getAllTrades, getSessions, getCheckIns, getCoachPreferences, getCoachSessionStates, type SessionCheckIn, type CoachSessionState, type Trade, type TradingSession } from '@/db/database';
+import { getAllTrades, getSessions, getCheckIns, getCoachPreferences, getCoachSessionStates, type SessionCheckIn, type CoachSessionState, type Trade, type TradingSession } from '@/services/journalApi';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Text, TouchableOpacity, View } from 'react-native';
 
 type DataMode = 'real' | 'demo';
 interface JournalData {
@@ -54,9 +54,19 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     });
     return () => { request.current++; listener.remove(); };
   }, [refresh]);
-  if (error) throw error;
+  // A server problem must not crash the app: show it with a Retry button and keep the last loaded data.
   return <JournalContext.Provider value={{ trades: rows.filter(t => mode === 'real' ? !t.isDemo : !!t.isDemo),
-    sessions, checkIns, coachPreferences, coachStates, mode, setMode, refresh, loading }}>{children}</JournalContext.Provider>;
+    sessions, checkIns, coachPreferences, coachStates, mode, setMode, refresh, loading }}>
+    <View style={{ flex: 1 }}>
+      {error && <View accessibilityRole="alert" style={{ backgroundColor: '#3d1214', borderBottomWidth: 1, borderColor: '#f85149', padding: 10, gap: 6 }}>
+        <Text style={{ color: '#ffb3ad' }}>{error.message}</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={() => void refresh()}>
+          <Text style={{ color: '#58a6ff', fontWeight: '600' }}>Retry</Text>
+        </TouchableOpacity>
+      </View>}
+      {children}
+    </View>
+  </JournalContext.Provider>;
 }
 
 export function useJournalData() {

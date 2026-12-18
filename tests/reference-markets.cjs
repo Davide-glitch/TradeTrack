@@ -49,6 +49,9 @@ test('Daily reference freshness is distinct from spot freshness and failed fetch
   assert.equal(s.referenceIsStale(daily, clock + 86400001), true);
   assert.equal(s.referenceIsStale({ ...daily, asOf: '2026-10-20' }, clock), true);
   assert.equal(s.referenceIsStale({ ...daily, kind: 'spot', asOf: '2026-11-04T11:00:00Z' }, clock), true);
+  assert.equal(s.referenceIsStale({ ...daily, asOf: '2026-11-05' }, clock), false); // provider date one day ahead of UTC
+  assert.equal(s.referenceIsStale({ ...daily, asOf: '2026-11-06' }, clock), true);  // two days ahead is not plausible
+  assert.equal(s.referenceIsStale({ ...daily, kind: 'spot', asOf: '2026-11-04T12:00:05Z' }, clock), true); // spot in the future
 });
 test('Forex requests only keyless official GET daily endpoints and derives inverse history', async () => {
   const s = service(), calls = [];
@@ -66,7 +69,7 @@ test('Forex requests only keyless official GET daily endpoints and derives inver
   assert.deepEqual(result.history.points.map(p => p.value), [0.5, 0.8]);
   assert.equal(result.quoteError, undefined);
 });
-test('Gold spot works without backend configuration; no secret or fabricated history is used', async () => {
+test('Gold spot works without the server address; no secret or fabricated history is used', async () => {
   const s = service(), calls = [];
   const result = await s.fetchReferenceMarket('XAU/USD', { now: () => clock, fetcher: async (url, options) => {
     calls.push(url); assert.deepEqual(options.headers, { Accept: 'application/json' });
@@ -74,24 +77,33 @@ test('Gold spot works without backend configuration; no secret or fabricated his
   } });
   assert.deepEqual(calls, ['https://api.gold-api.com/price/XAU']);
   assert.equal(result.quote.value, 4000); assert.equal(result.history, undefined);
-  assert.match(result.historyError, /optional free backend/);
+  assert.match(result.historyError, /TradeTrack server/);
 });
-test('Gold history uses only an HTTPS backend origin and rejects secret-bearing URL configuration', async () => {
+test('Gold history comes from the TradeTrack server origin and rejects secret-bearing URL configuration', async () => {
   const s = service();
-  const fetcher = async url => url.includes('/v1/gold/history') ? response([{ day: '2026-11-03', avg_price: 3900 }])
+  let historyUrl;
+  const fetcher = async url => url.includes('/api/markets/gold/history') ? (historyUrl = url, response([{ day: '2026-11-03', avg_price: 3900 }]))
     : response({ symbol: 'XAU', price: 4000, updatedAt: '2026-11-04T12:00:00Z' });
-  const result = await s.fetchReferenceMarket('XAU/USD', { now: () => clock, backendUrl: 'https://example.workers.dev', fetcher });
+  const result = await s.fetchReferenceMarket('XAU/USD', { now: () => clock, backendUrl: 'http://localhost:5080', fetcher });
   assert.equal(result.history.kind, 'daily-average');
-  for (const backendUrl of ['http://example.test', 'https://user:secret@example.test', 'https://example.test?key=secret', 'https://example.test/path']) {
+  assert.equal(historyUrl, 'http://localhost:5080/api/markets/gold/history');
+  for (const backendUrl of ['ftp://example.test', 'https://user:secret@example.test', 'https://example.test?key=secret', 'https://example.test/path']) {
     const bad = await s.fetchReferenceMarket('XAU/USD', { now: () => clock, backendUrl, fetcher });
-    assert.match(bad.historyError, /HTTPS origin/); assert.equal(bad.history, undefined);
+    assert.match(bad.historyError, /http\(s\) origin/); assert.equal(bad.history, undefined);
   }
 });
 test('Future source dates and malformed responses do not become valid latest rates or history', async () => {
   const s = service();
-  const result = await s.fetchReferenceMarket('EUR/USD', { now: () => clock, fetcher: async () => response([fx('2026-11-05')]) });
+  const result = await s.fetchReferenceMarket('EUR/USD', { now: () => clock, fetcher: async () => response([fx('2026-11-06')]) });
   assert.equal(result.quote, undefined); assert.equal(result.history, undefined);
   assert.match(result.quoteError, /Invalid latest/); assert.match(result.historyError, /outside/);
+});
+test('A latest rate dated one day ahead of UTC (provider time zone, UTC evening) is accepted', async () => {
+  const s = service();
+  const evening = Date.parse('2026-11-04T22:30:00Z');
+  const result = await s.fetchReferenceMarket('EUR/USD', { now: () => evening, fetcher: async url => url.includes('&from=')
+    ? response([fx('2026-11-03')]) : response([fx('2026-11-05', 1.3)]) });
+  assert.equal(result.quote.value, 1.3); assert.equal(result.quote.asOf, '2026-11-05'); assert.equal(result.quoteError, undefined);
 });
 test('API errors, HTTP 429, disconnects, malformed JSON and timeouts are visible with partial success', async () => {
   const s = service();

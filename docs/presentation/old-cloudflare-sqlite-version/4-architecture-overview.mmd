@@ -1,0 +1,31 @@
+%% TradeTrack: ONE-SLIDE / A4 overview (the full version is 2-architecture-full.mmd)
+%% Layout tested so that no arrow crosses a box. Fits A4 landscape.
+flowchart TB
+  USER(["Trader"])
+  subgraph PHONE["User device (Android / iOS / Web)"]
+    direction TB
+    UI["Screens<br/>Dashboard, Journal, Analytics,<br/>Sessions, Coach, AI Agent"]
+    STATE["JournalProvider + hooks<br/>(React Context)"]
+    LOGIC["utils + services<br/>statistics, coach rules,<br/>market feeds, AI client"]
+    DAL["db/database.ts<br/>queue, migrations, validation,<br/>parameterized SQL"]
+    SQLITE[("SQLite: tradetrack.db<br/>trades, sessions, check-ins,<br/>coach settings")]
+    UI --> STATE --> DAL --> SQLITE
+    UI --> LOGIC
+  end
+  subgraph CLOUD["Cloudflare Worker backend"]
+    direction TB
+    W["/v1/analysis<br/>/v1/gold/history<br/>/health"]
+    DO[("Durable Objects storage<br/>cache + quotas")]
+    W -->|"read / write"| DO
+  end
+  GROQ["Groq LLM<br/>openai/gpt-oss-20b"]
+  MK["Public market APIs<br/>Binance, Kraken,<br/>Frankfurter, Gold-API"]
+  USER --> UI
+  LOGIC -->|"HTTPS POST + access code"| W
+  LOGIC -->|"HTTPS GET, no keys"| MK
+  W -->|"server-side API key"| GROQ
+  W -->|"history"| MK
+  classDef local fill:#a32828,stroke:#f85149,color:#ffffff
+  classDef ext fill:#eaeef2,stroke:#57606a,color:#1b1f24
+  class DAL,SQLITE local
+  class GROQ,MK ext

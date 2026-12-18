@@ -5,7 +5,7 @@
       "developmentClient": false,
       "environment": "preview",
       "env": {
-        "EXPO_PUBLIC_MARKET_BACKEND_URL": "https://tradetrack-market-data.alaa-tradetrack.workers.dev"
+        "EXPO_PUBLIC_API_URL": "http://192.168.0.74:5080"
       },
       "android": {
         "buildType": "apk",

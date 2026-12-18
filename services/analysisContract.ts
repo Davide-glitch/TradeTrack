@@ -1,4 +1,8 @@
-import type { Indicators } from '../utils/indicators';
+// Server-calculated technical indicators (computed by the C# backend: server/TradeTrack.Api/Analysis/Indicators.cs).
+export interface Indicators {
+  rsi14: number; sma20: number; sma50: number; ema20: number; ema50: number;
+  macd: { line: number; signal: number; histogram: number; fast: 12; slow: 26; signalPeriod: 9 };
+}
 
 export type AnalysisSource = 'binance' | 'kraken' | 'frankfurter' | 'gold';
 export interface AnalysisMarket { source: AnalysisSource; pair: string }

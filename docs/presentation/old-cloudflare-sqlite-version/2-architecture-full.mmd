@@ -1,0 +1,335 @@
+---
+config:
+  layout: elk
+  elk:
+    mergeEdges: false
+    nodePlacementStrategy: BRANDES_KOEPF
+---
+%% TradeTrack: COMPLETE architecture diagram
+%% Paste ALL of this (including the --- config block above) into https://mermaid.live to turn it into a picture.
+%% The config uses the ELK layout for a clean top-to-bottom layer view; renderers without ELK fall back automatically.
+%% Export from mermaid.live as SVG (infinitely zoomable) or PNG for slides.
+flowchart TB
+
+  %% ───────────── ACTOR ─────────────
+  USER(["Trader (user)"])
+
+  %% ───────────── BUILD / CONFIG ─────────────
+  subgraph CFG["Project configuration and tooling"]
+    direction LR
+    PKG["package.json<br/>Expo SDK 58, React Native 0.88.1, React 19.3<br/>scripts: start, android, ios, web, lint, typecheck, test"]
+    APPJSON["app.json<br/>name TradeTrack 1.0.1, Android package com.alaa.tradetrack<br/>plugins: expo-router, splash-screen, expo-sqlite, status-bar, web-browser"]
+    EASJSON["eas.json<br/>profile preview: Android APK<br/>EXPO_PUBLIC_MARKET_BACKEND_URL"]
+    ENV[".env / .env.example<br/>EXPO_PUBLIC_MARKET_BACKEND_URL"]
+    METRO["metro.config.js<br/>.wasm assets, package exports<br/>COOP + COEP headers for web SQLite"]
+    TSC["tsconfig.json<br/>strict, alias @/"]
+    ESL["eslint.config.js"]
+    IGN[".gitignore / .easignore"]
+    ASSETS["assets/<br/>icon, splash, favicon,<br/>adaptive icons, SpaceMono font"]
+  end
+
+  %% ───────────── DEVICE ─────────────
+  subgraph DEVICE["User device: Android phone, iPhone or web browser"]
+    direction TB
+
+    ENTRY["expo-router/entry<br/>app entry point"]
+
+    subgraph ROUTES["Layer 1: Screens and routes (src/app, Expo Router)"]
+      direction TB
+      ROOT["_layout.tsx (root Stack)<br/>splash screen, SpaceMono font,<br/>waits for initDatabase, DarkTheme, JournalProvider"]
+      HTML["+html.tsx<br/>web HTML shell"]
+      NF["+not-found.tsx<br/>404 screen"]
+      TABS["(tabs)/_layout.tsx<br/>bottom tab bar"]
+      DASH["index.tsx<br/>Dashboard: P/L, win rate, filters,<br/>discipline goals, recent trades"]
+      JOUR["journal.tsx<br/>trade list, search, add, edit, delete"]
+      ANA["analytics.tsx<br/>profit factor, per emotion,<br/>per instrument, per session"]
+      SES["sessions.tsx<br/>start / end session, check-ins, history"]
+      COACH["coach.tsx<br/>weekly habits, observations, thresholds"]
+      AGENT["agent.tsx<br/>AI Trading Agent: Crypto, Gold, Forex"]
+      SDET["session/[id].tsx<br/>session details and reflection"]
+    end
+
+    subgraph COMP["Layer 2: UI components (components/)"]
+      direction TB
+      TUI["TradingUI.tsx<br/>ui styles, Button, DataSourceSwitch, Metrics,<br/>SessionCard, TradeSummary, PnlChart"]
+      TED["TradeEditor.tsx<br/>add / edit trade modal"]
+      CUI["CoachUI.tsx<br/>CheckInForm, ActiveCoachingCard"]
+      CMP["CryptoMarketPanel.tsx<br/>Binance / Kraken prices"]
+      DMP["DailyMarketPanel.tsx<br/>Gold spot, Forex rates"]
+      MCH["MarketChart.tsx<br/>hourly close bars"]
+      AP["AnalysisPanel.tsx<br/>access code, 18+ check, AI result"]
+    end
+
+    subgraph HOOKS["Layer 3: State and hooks (hooks/)"]
+      direction TB
+      JP["JournalProvider.tsx<br/>React Context: trades, sessions, checkIns,<br/>coach prefs and state, real or demo mode, refresh"]
+      UT["useTrades.ts<br/>refresh on screen focus"]
+      UN["useNow.ts<br/>foreground clock"]
+      UMD["useMarketData.ts<br/>30 s crypto polling"]
+      URM["useReferenceMarket.ts<br/>gold 30 s, forex hourly"]
+    end
+
+    subgraph UTILS["Layer 4a: Business logic (utils/)"]
+      direction TB
+      STAT["statistics.ts<br/>summarize, filterTrades,<br/>sessionSeconds, tradingSeconds"]
+      COA["coach.ts<br/>MOODS, sessionSignals,<br/>weeklyInsights, preferences"]
+      TRU["trades.ts<br/>localDateKey, coachInsight, parsePnl"]
+      IND["indicators.ts<br/>RSI14, SMA20/50, EMA20/50, MACD 12/26/9"]
+    end
+
+    subgraph SERV["Layer 4b: Network services (services/)"]
+      direction TB
+      BIN["binance.ts<br/>ticker + 24 hourly klines"]
+      KRA["kraken.ts<br/>Ticker + OHLC"]
+      MKS["markets.ts<br/>common exchange interface"]
+      MKF["marketFeed.ts<br/>polling, cancel, cooldowns"]
+      REFM["referenceMarkets.ts<br/>Frankfurter, Gold spot, Gold history"]
+      REFF["referenceFeed.ts<br/>gold / forex polling and cache"]
+      ACON["analysisContract.ts<br/>shared AI types and validators"]
+      ACLI["analysisClient.ts<br/>POST /v1/analysis, Bearer code"]
+    end
+
+    subgraph DAL["Layer 5: Data access (db/database.ts)"]
+      direction TB
+      INIT["initDatabase()<br/>open, PRAGMA foreign_keys ON,<br/>migrations user_version 0 to 3, seed 30 demo trades"]
+      QUEUE["Shared runtime on globalThis<br/>one connection + operation queue<br/>survives Fast Refresh"]
+      CRUD["CRUD functions<br/>getAllTrades, insertTrade, updateTrade, deleteTradeById,<br/>resetToDemoTrades, getSessions, startSession, endSession,<br/>getCheckIns, savePostSessionCheckIn,<br/>get/saveCoachPreferences, get/saveCoachSessionState"]
+      VAL["Validation<br/>validateTrade, validateTimestamp,<br/>validateCheckIn, validatePreferences"]
+    end
+
+    subgraph ENGINE["Layer 6: Storage engine (expo-sqlite)"]
+      direction TB
+      XSQL["expo-sqlite JS API<br/>openDatabaseAsync, execAsync, runAsync,<br/>getAllAsync, getFirstAsync, withTransactionAsync"]
+      NATIVE["Android / iOS native module<br/>Kotlin / Swift + JNI + C++<br/>bundled SQLite C library"]
+      WEBW["Web: Web Worker<br/>wa-sqlite WebAssembly<br/>SharedArrayBuffer + Atomics"]
+    end
+
+    subgraph DB["Local database: tradetrack.db (SQLite, PRAGMA user_version 3)"]
+      direction LR
+      DBFILE[["tradetrack.db file<br/>Android: /data/data/com.alaa.tradetrack/files/SQLite/<br/>Web: browser OPFS folder expo-sqlite/ via AccessHandlePoolVFS"]]
+      T_TR[("trades<br/>id PK, instrument, direction, entryPrice,<br/>exitPrice, positionSize, pnl, session, strategy,<br/>emotion, durationMinutes, tradeDate, notes,<br/>isDemo, session_id FK, timestamp")]
+      T_SE[("sessions<br/>id PK, start_time, end_time,<br/>duration, status<br/>unique index: one active")]
+      T_CI[("session_check_ins<br/>session_id + phase PK,<br/>mood, stress 1-5, notes, recorded_at")]
+      T_CP[("coach_preferences<br/>id = 1, value JSON")]
+      T_CS[("coach_session_state<br/>session_id PK FK,<br/>dismissed_key, break_until")]
+    end
+  end
+
+  %% ───────────── PUBLIC APIS ─────────────
+  subgraph PUBLIC["Public market-data APIs (no keys, HTTPS GET)"]
+    direction LR
+    API_BIN["data-api.binance.vision<br/>BTCUSDT, ETHUSDT"]
+    API_KRA["api.kraken.com<br/>XBTUSD, ETHUSD"]
+    API_FRA["api.frankfurter.dev<br/>EUR/USD, GBP/USD, USD/JPY"]
+    API_GOLD["api.gold-api.com/price/XAU<br/>gold spot"]
+  end
+
+  %% ───────────── BACKEND ─────────────
+  subgraph CF["Cloudflare Worker: tradetrack-market-data.alaa-tradetrack.workers.dev (backend/)"]
+    direction TB
+    WRANG["wrangler.jsonc<br/>main gold-worker.ts,<br/>DO bindings GOLD_HISTORY + ANALYSIS,<br/>migrations v1, v2 new_sqlite_classes"]
+    ROUTER["gold-worker.ts default fetch()<br/>GET /health, /v1/analysis, GET /v1/gold/history, else 404"]
+    HEALTH["analysisHealth()<br/>configured or configuration-required"]
+    HAN["handleAnalysis() in analysis-worker.ts<br/>CORS, POST only, config check,<br/>constant-time access code check,<br/>1 KB body limit, market allow-list"]
+    DO_AN["Durable Object MarketAnalysis<br/>one request at a time,<br/>20 AI calls per day, 60 s cooldown"]
+    DO_GO["Durable Object GoldHistory<br/>max 1 upstream call per hour,<br/>24 h cache"]
+    HC["historyCache.ts<br/>cached candles, exponential back-off"]
+    AD["analysisData.ts<br/>download and validate 100-200 observations"]
+    AIP["aiProvider.ts<br/>Groq request with strict JSON schema"]
+    EV["explanationValidation.ts<br/>server-verified factual wording"]
+    DOS[("Durable Object storage (SQLite-backed key/value)<br/>proposal:source:pair, quota,<br/>history:v1:source:pair, history-provider:v1:source,<br/>daily, nextAttempt")]
+    SECRETS{{"Cloudflare secrets<br/>GROQ_API_KEY, AI_ACCESS_CODE,<br/>AI_FREE_TIER_CONFIRMED, GOLD_API_KEY"}}
+  end
+
+  subgraph EXT["Third-party services used by the backend"]
+    direction LR
+    GROQ["api.groq.com<br/>model openai/gpt-oss-20b"]
+    GOLDH["api.gold-api.com/history<br/>needs GOLD_API_KEY"]
+    HIST["Binance / Kraken / Frankfurter<br/>long price history"]
+  end
+
+  %% ───────────── QUALITY + DELIVERY ─────────────
+  subgraph QA["Tests and quality (tests/, npm scripts)"]
+    direction LR
+    LOADER["helpers/load-service.cjs<br/>transpiles .ts with TypeScript"]
+    TREG["regressions.cjs<br/>DB, coach, statistics<br/>node:sqlite in memory"]
+    TMKT["market.cjs, kraken.cjs,<br/>reference-markets.cjs<br/>fake fetch"]
+    TAI["ai-analysis.cjs, explanation-validation.cjs,<br/>history-cache.cjs, gold-backend.cjs"]
+    LINT["expo lint, tsc --noEmit, expo-doctor"]
+  end
+
+  subgraph DELIVER["Build and deploy"]
+    direction LR
+    METROSRV["Metro dev server :8081<br/>npx expo start / --web"]
+    EASB["EAS Build cloud<br/>eas build -p android --profile preview"]
+    APK["TradeTrack.apk"]
+    WDEP["npx wrangler deploy<br/>+ wrangler secret put"]
+  end
+
+  DOCS["docs/<br/>implementation, ai-testing, market-testing,<br/>trading-agent, android install / update / verification,<br/>presentation-checks, explanation-validation, presentation/"]
+
+  %% ═════════════ CONNECTIONS ═════════════
+
+  USER -->|"taps, types"| ROOT
+  PKG --> ENTRY
+  ENTRY --> ROOT
+  APPJSON -.-> ENTRY
+  ASSETS -.-> ROOT
+  METRO -.-> METROSRV
+  TSC -.-> LINT
+  ESL -.-> LINT
+  ENV -.->|"backend URL at build time"| ACLI
+  ENV -.-> REFF
+  EASJSON -.-> EASB
+  IGN -.-> EASB
+
+  ROOT --> TABS
+  ROOT --> AGENT
+  ROOT --> SDET
+  ROOT --> NF
+  HTML -.->|"web only"| ROOT
+  TABS --> DASH
+  TABS --> JOUR
+  TABS --> ANA
+  TABS --> SES
+  TABS --> COACH
+  DASH -->|"navigate"| AGENT
+  ANA -->|"SessionCard"| SDET
+  SES -->|"SessionCard"| SDET
+
+  ROOT -->|"wraps app"| JP
+  ROOT -->|"await"| INIT
+
+  DASH --> UT
+  JOUR --> UT
+  ANA --> UT
+  SES --> UT
+  COACH --> UT
+  SDET --> UT
+  UT --> JP
+  DASH --> UN
+  SES --> UN
+  SDET --> UN
+
+  DASH --> TUI
+  JOUR --> TUI
+  JOUR --> TED
+  ANA --> TUI
+  SES --> TUI
+  SES --> CUI
+  COACH --> CUI
+  SDET --> CUI
+  AGENT --> CMP
+  AGENT --> DMP
+  CMP --> MCH
+  CMP --> AP
+  DMP --> AP
+  CMP --> UMD
+  DMP --> URM
+  AP --> ACLI
+  CUI --> JP
+  TUI --> JP
+
+  DASH --> STAT
+  ANA --> STAT
+  COACH --> COA
+  COACH --> TRU
+  CUI --> COA
+  TED --> TRU
+  TED --> STAT
+
+  UMD --> MKF
+  MKF --> MKS
+  MKS --> BIN
+  MKS --> KRA
+  URM --> REFF
+  REFF --> REFM
+  ACLI --> ACON
+
+  JP -->|"5 parallel reads"| CRUD
+  TED -->|"insertTrade / updateTrade"| CRUD
+  JOUR -->|"deleteTradeById"| CRUD
+  SES -->|"startSession / endSession"| CRUD
+  COACH -->|"saveCoachPreferences"| CRUD
+  CUI -->|"saveCoachSessionState"| CRUD
+  DASH -->|"resetToDemoTrades"| CRUD
+  CRUD --> VAL
+  CRUD --> QUEUE
+  INIT --> QUEUE
+  QUEUE --> XSQL
+  XSQL -->|"Android / iOS"| NATIVE
+  XSQL -->|"Web"| WEBW
+  NATIVE -->|"reads / writes file"| DBFILE
+  WEBW -->|"reads / writes file"| DBFILE
+  DBFILE --- T_SE
+  DBFILE --- T_TR
+  DBFILE --- T_CI
+  DBFILE --- T_CP
+  DBFILE --- T_CS
+
+  T_SE -->|"1 to many"| T_TR
+  T_SE -->|"1 to 0..2"| T_CI
+  T_SE -->|"1 to 0..1"| T_CS
+
+  BIN -->|"HTTPS GET"| API_BIN
+  KRA -->|"HTTPS GET"| API_KRA
+  REFM -->|"HTTPS GET"| API_FRA
+  REFM -->|"HTTPS GET"| API_GOLD
+  ACLI -->|"HTTPS POST /v1/analysis"| ROUTER
+  REFM -->|"HTTPS GET /v1/gold/history"| ROUTER
+
+  WRANG -.-> ROUTER
+  ROUTER --> HEALTH
+  ROUTER --> HAN
+  ROUTER --> DO_GO
+  HAN --> DO_AN
+  HAN -.-> ACON
+  DO_AN --> HC
+  HC --> AD
+  DO_AN --> IND
+  DO_AN --> AIP
+  AIP --> EV
+  DO_AN --> DOS
+  DO_GO --> DOS
+  HC --> DOS
+  SECRETS -.-> HAN
+  SECRETS -.-> AIP
+  SECRETS -.-> DO_GO
+  AIP -->|"HTTPS POST"| GROQ
+  DO_GO -->|"HTTPS GET x-api-key"| GOLDH
+  AD -->|"HTTPS GET"| HIST
+
+  LOADER --> TREG
+  LOADER --> TMKT
+  LOADER --> TAI
+  TREG -.->|"tests with real SQL"| CRUD
+  TREG -.->|"tests"| COA
+  TREG -.->|"tests"| STAT
+  TMKT -.->|"tests"| BIN
+  TMKT -.->|"tests"| KRA
+  TMKT -.->|"tests"| REFM
+  TAI -.->|"tests"| DO_AN
+  TAI -.->|"tests"| EV
+  TAI -.->|"tests"| HC
+  TAI -.->|"tests"| DO_GO
+
+  METROSRV -->|"JS bundle"| ENTRY
+  EASB --> APK
+  APK -->|"install on phone"| ENTRY
+  WDEP -->|"deploys"| ROUTER
+  WDEP -.->|"sets"| SECRETS
+  DOCS -.->|"explains"| ROOT
+
+  %% ───────────── STYLES ─────────────
+  classDef screen fill:#1f6feb,stroke:#58a6ff,color:#ffffff
+  classDef comp fill:#238636,stroke:#3fb950,color:#ffffff
+  classDef state fill:#8957e5,stroke:#bc8cff,color:#ffffff
+  classDef logic fill:#9e6a03,stroke:#d29922,color:#ffffff
+  classDef data fill:#a32828,stroke:#f85149,color:#ffffff
+  classDef ext fill:#30363d,stroke:#8b949e,color:#ffffff
+  class ROOT,HTML,NF,TABS,DASH,JOUR,ANA,SES,COACH,AGENT,SDET screen
+  class TUI,TED,CUI,CMP,DMP,MCH,AP comp
+  class JP,UT,UN,UMD,URM state
+  class STAT,COA,TRU,IND,BIN,KRA,MKS,MKF,REFM,REFF,ACON,ACLI logic
+  class INIT,QUEUE,CRUD,VAL,XSQL,NATIVE,WEBW,T_TR,T_SE,T_CI,T_CP,T_CS,DBFILE,DOS data
+  class API_BIN,API_KRA,API_FRA,API_GOLD,GROQ,GOLDH,HIST ext
