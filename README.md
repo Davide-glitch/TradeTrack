@@ -13,7 +13,7 @@ A trading journal with an anti-tilt psychology coach and an AI market agent. Uni
 The same flow in short:
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph App["App: React Native + Expo (Android, iPhone, web)"]
         UI["Screens: Dashboard, Journal, Analytics,<br/>Sessions, Coach, AI Trading Agent"]
         Client["services/apiClient.ts"]
