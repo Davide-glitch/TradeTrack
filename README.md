@@ -4,6 +4,38 @@ A trading journal with an anti-tilt psychology coach and an AI market agent. Uni
 
 **Three tiers, no BaaS:** a React Native + Expo app (Android, iOS, web), our own C# ASP.NET Core 10 Web API, and a Microsoft SQL Server database accessed through Entity Framework Core.
 
+## Architecture
+
+[![TradeTrack architecture: the React Native app, our ASP.NET Core API, the SQL Server database, external services and the scalability plan](docs/presentation/images/tradetrack-a3-final.png)](docs/presentation/images/tradetrack-a3-final.png)
+
+*Click the picture to open it full size. A version with a centimetre grid (for drawing it on A3 paper) is in [tradetrack-a3-final-grid.png](docs/presentation/images/tradetrack-a3-final-grid.png). Everything is explained in [ARCHITECTURE.md](docs/presentation/ARCHITECTURE.md).*
+
+The same flow in short:
+
+```mermaid
+flowchart LR
+    subgraph App["App: React Native + Expo (Android, iPhone, web)"]
+        UI["Screens: Dashboard, Journal, Analytics,<br/>Sessions, Coach, AI Trading Agent"]
+        Client["services/apiClient.ts"]
+    end
+    subgraph Backend["Our backend: C# ASP.NET Core Web API"]
+        Controllers["Controllers: Auth, Trades,<br/>Sessions, Coach, Analysis"]
+        Services["Services: validation, AI pipeline"]
+        EF["Entity Framework Core"]
+    end
+    DB[("Microsoft SQL Server<br/>8 tables")]
+    Groq["Groq AI<br/>gpt-oss-20b"]
+    Markets["Public market APIs<br/>Binance, Kraken, Frankfurter, Gold-API"]
+
+    UI --> Client
+    Client -- "HTTP + JSON, JWT token" --> Controllers
+    Controllers --> Services --> EF
+    EF -- "SQL over TCP 1433" --> DB
+    Services -- "AI request (key stays on the server)" --> Groq
+    Services -- "price history" --> Markets
+    UI -- "live prices every 30 s" --> Markets
+```
+
 ## Run it (Windows laptop)
 Needs the .NET 10 SDK, Node.js, and SQL Server (Developer or Express) with Windows authentication.
 
