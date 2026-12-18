@@ -1,7 +1,5 @@
 # Presentation-day checklist
 
-Recording the video instead of presenting live? Follow `VIDEO-SCRIPT.md`: it has the script for both speakers and the recording steps.
-
 ## Once, before the day
 - [ ] Groq key saved: `SET-GROQ-KEY.cmd` prints "OK: Groq accepted the key".
 - [ ] `START-DEMO.cmd` prints OK on every line, including "AI key set".

@@ -23,7 +23,6 @@ The phone app finds the API by itself: it uses the address of the laptop that se
 - Architecture, database, security, scalability: `docs/presentation/ARCHITECTURE.md`
 - A3 drawing guide: `docs/presentation/A3-ARCHITECTURE.html`
 - Presentation-day checklist: `docs/presentation/DEMO-CHECKLIST.md`
-- Video script (about 7 minutes, two speakers): `docs/presentation/VIDEO-SCRIPT.md`
 - Backend: `server/README.md`
 - Guide for AI agents answering questions about the code: `CLAUDE.md`
 
