@@ -46,13 +46,13 @@ if (-not $Gold) {
     if (-not $plain.StartsWith('gsk_')) {
         Say 'Warning: Groq keys normally start with gsk_. A key from x.ai ("Grok") will NOT work; this project uses Groq (console.groq.com).' Yellow
     }
-    $model = (Get-Content (Join-Path $project 'appsettings.json') -Raw | ConvertFrom-Json).Analysis.Model
+    $model = (Get-Content (Join-Path $project 'appsettings.json') -Raw | ConvertFrom-Json).Analysis.Providers.Groq.Model
     Say "Checking the key with Groq (model $model)..."
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     try {
         $models = Invoke-RestMethod -Uri 'https://api.groq.com/openai/v1/models' -Headers @{ Authorization = "Bearer $plain" } -TimeoutSec 20
         if (@($models.data.id) -contains $model) { Say "OK: Groq accepted the key, and $model is available." Green }
-        else { Say "Warning: the key works, but $model is not in your model list. Change Analysis:Model in server\TradeTrack.Api\appsettings.json." Yellow }
+        else { Say "Warning: the key works, but $model is not in your model list. Change Analysis:Providers:Groq:Model in server\TradeTrack.Api\appsettings.json." Yellow }
     } catch {
         $status = $null
         if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }

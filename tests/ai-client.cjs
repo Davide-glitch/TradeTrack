@@ -26,10 +26,12 @@ function proposal(clock = Date.now(), selection = market) {
 test('Proposal contract enforces selected pair, dates, expiry, source kind and valid calculated indicators', () => {
   assert.equal(contract.parseAnalysisProposal(proposal(now), market, now).action, 'WAIT');
   for (const patch of [{ market: { source: 'binance', pair: 'BTC/USDT' } }, { expiresAt: now - 1 }, { dataAsOf: now - DAY }, { interval: '1d' },
-    { observations: 24 }, { derivedFrom: 'EUR/USD' }, { lastValue: NaN }, { provider: 'Fake' }, { generatedAt: now + DAY }]) {
+    { observations: 24 }, { derivedFrom: 'EUR/USD' }, { lastValue: NaN }, { provider: '' }, { model: 42 }, { generatedAt: now + DAY }]) {
     assert.throws(() => contract.parseAnalysisProposal({ ...proposal(now), ...patch }, market, now));
   }
   assert.throws(() => contract.parseAnalysisProposal({ ...proposal(now), indicators: { ...indicators, rsi14: 101 } }, market, now));
+  // A local model can answer instead of Groq; the card shows its name.
+  assert.equal(contract.parseAnalysisProposal({ ...proposal(now), provider: 'Local', model: 'qwen3:8b' }, market, now).provider, 'Local');
 });
 
 test('Analysis request goes to the TradeTrack API with the login token and only the market selection', async () => {

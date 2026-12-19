@@ -100,7 +100,8 @@ while (-not $health -and (Get-Date) -lt $deadline) {
 if (-not $health) { Fail 'The API did not start within 150 s. Read the error in the "TradeTrack API" window.' }
 Ok 'API       http://localhost:5080  (Swagger UI: http://localhost:5080/swagger)'
 Ok "Database  $($health.database): SQL Server, database TradeTrackDb (SSMS server name: .)"
-if ($health.aiKey -eq 'set') { Ok "AI        key set, model $($health.model)" }
+if ($health.aiKey -eq 'set') { Ok "AI        $($health.aiProvider): model $($health.model), key set" }
+elseif ($health.aiKey -eq 'not needed') { Ok "AI        $($health.aiProvider): local model $($health.model), no key needed (Ollama must be running)" }
 else { Note 'AI        key missing -> run SET-GROQ-KEY.cmd' }
 if ($Phone) {
     try { Invoke-RestMethod -Uri "http://${ip}:5080/health" -TimeoutSec 5 -ErrorAction Stop | Out-Null; Ok "API also answers on the Wi-Fi address: http://${ip}:5080" }

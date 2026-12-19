@@ -31,12 +31,15 @@ dotnet user-secrets set "Analysis:GoldApiKey" "<optional gold-api.com key>"
 ```
 In production, use environment variables instead, e.g. `Jwt__SigningKey`, `Analysis__GroqApiKey`, `ConnectionStrings__TradeTrack`.
 
+## AI provider (`appsettings.json` → `Analysis`)
+`Provider` chooses the AI: `Groq` (cloud, needs the key) or `Local` (Ollama on this computer, model `qwen3:8b`, no key). Both are listed under `Providers`; the code is the same because both use the OpenAI-compatible chat API.
+
 ## AI limits (`appsettings.json` → `Analysis`)
 5 model calls per user per UTC day, 60 s between a user's calls, and 20 calls per UTC day for all users together. A cached answer for the same market (15 min for hourly data) costs nothing.
 
 ## Tests
 ```powershell
-dotnet test   # 27 tests; uses a separate database TradeTrackDb_Tests (dropped and recreated each run)
+dotnet test   # 28 tests; uses a separate database TradeTrackDb_Tests (dropped and recreated each run)
 ```
 
 ## Migrations

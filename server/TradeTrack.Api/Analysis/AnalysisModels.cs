@@ -2,11 +2,30 @@ using System.Text.Json.Serialization;
 
 namespace TradeTrack.Api.Analysis;
 
+/// <summary>One AI server that speaks the OpenAI-compatible chat API: Groq in the cloud, or a local model server such as Ollama.</summary>
+public class AiProvider
+{
+    public string Endpoint { get; set; } = "";
+    public string Model { get; set; } = "";
+    /// <summary>Cloud providers need Analysis:GroqApiKey. A local model server does not, and the key is never sent to it.</summary>
+    public bool NeedsKey { get; set; } = true;
+    /// <summary>"low", "medium" or "high" for models that support it (gpt-oss on Groq). Empty = not sent.</summary>
+    public string ReasoningEffort { get; set; } = "";
+    /// <summary>A local model on a laptop is much slower than Groq, so each provider has its own time limit.</summary>
+    public int TimeoutSeconds { get; set; } = 25;
+}
+
 public class AnalysisOptions
 {
     /// <summary>Groq API key. Never committed: set with user-secrets (Analysis:GroqApiKey) or the environment variable Analysis__GroqApiKey.</summary>
     public string GroqApiKey { get; set; } = "";
-    public string Model { get; set; } = "openai/gpt-oss-20b";
+    /// <summary>Which AI answers: a name from Providers ("Groq" or "Local"). Switching the AI = changing this one word in appsettings.json.</summary>
+    public string Provider { get; set; } = "Groq";
+    public Dictionary<string, AiProvider> Providers { get; set; } = new();
+    /// <summary>The AI server in use. Without a Providers section (for example in unit tests) it is Groq.</summary>
+    public AiProvider Active => Providers.FirstOrDefault(p => string.Equals(p.Key, Provider, StringComparison.OrdinalIgnoreCase)).Value
+        ?? new AiProvider { Endpoint = GroqClient.Endpoint, Model = "openai/gpt-oss-20b", ReasoningEffort = "low" };
+    public string Model => Active.Model;
     /// <summary>Model calls allowed per UTC day for ALL users together (protects the free AI tier).</summary>
     public int GlobalDailyLimit { get; set; } = 20;
     /// <summary>Model calls allowed per user per UTC day.</summary>

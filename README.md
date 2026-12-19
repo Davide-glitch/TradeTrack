@@ -59,4 +59,4 @@ The phone app finds the API by itself: it uses the address of the laptop that se
 - Guide for AI agents answering questions about the code: `CLAUDE.md`
 
 ## Tests
-`cd server; dotnet test` (27 backend tests) · `npm test` (70 app tests) · `npm run typecheck` · `npm run lint`
+`cd server; dotnet test` (28 backend tests) · `npm test` (70 app tests) · `npm run typecheck` · `npm run lint`

@@ -47,7 +47,7 @@ public class AnalysisService(TradeTrackDbContext db, MarketHistoryService histor
             if (await ReadCacheAsync(market, now, ct) is { } cached) return new AnalysisResponse(cached, true);
 
             var settings = options.CurrentValue;
-            if (string.IsNullOrWhiteSpace(settings.GroqApiKey))
+            if (settings.Active.NeedsKey && string.IsNullOrWhiteSpace(settings.GroqApiKey))
                 throw new ApiError(StatusCodes.Status503ServiceUnavailable, "AI is not configured on the server (Analysis:GroqApiKey is missing).");
             var usage = await CheckQuotaAsync(userId, settings, ct);
             // History failures do not use up the user's AI quota.
@@ -62,7 +62,7 @@ public class AnalysisService(TradeTrackDbContext db, MarketHistoryService histor
             var (proposal, requestId) = await groq.AnalyzeAsync(data, indicators, ct);
             var generatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var hourly = data.Interval == "1h";
-            var result = new AnalysisProposal(1, market, "Groq", settings.Model, requestId, generatedAt,
+            var result = new AnalysisProposal(1, market, settings.Provider, settings.Model, requestId, generatedAt,
                 Math.Min(generatedAt + (hourly ? 15 * 60_000 : Hour), data.DataAsOf + (hourly ? 2 * Hour : 5 * Day)),
                 data.DataAsOf, data.FetchedAt, data.Interval, data.ObservationKind, data.DerivedFrom, data.Values.Length, data.Values[^1],
                 indicators, proposal.Action, proposal.Explanation, proposal.ConflictingSignals, proposal.Uncertainty,

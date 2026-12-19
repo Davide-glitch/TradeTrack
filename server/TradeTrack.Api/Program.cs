@@ -51,7 +51,7 @@ builder.Services.Configure<AnalysisOptions>(builder.Configuration.GetSection("An
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpClient(MarketHistoryService.ClientName, c => c.Timeout = TimeSpan.FromSeconds(10));
-builder.Services.AddHttpClient(GroqClient.ClientName, c => c.Timeout = TimeSpan.FromSeconds(25));
+builder.Services.AddHttpClient(GroqClient.ClientName, c => c.Timeout = TimeSpan.FromMinutes(5)); // each AI provider sets its own limit
 builder.Services.AddSingleton<MarketHistoryService>();
 builder.Services.AddSingleton<GroqClient>();
 builder.Services.AddSingleton<GoldHistoryService>();
@@ -108,7 +108,8 @@ app.MapGet("/health", async (TradeTrackDbContext db, IOptionsMonitor<AnalysisOpt
     {
         status = database ? "ok" : "degraded",
         database = database ? "connected" : "unreachable",
-        aiKey = string.IsNullOrWhiteSpace(ai.GroqApiKey) ? "missing" : "set",
+        aiProvider = ai.Provider,
+        aiKey = !ai.Active.NeedsKey ? "not needed" : string.IsNullOrWhiteSpace(ai.GroqApiKey) ? "missing" : "set",
         model = ai.Model,
         goldHistoryKey = string.IsNullOrWhiteSpace(ai.GoldApiKey) ? "missing" : "set",
         time = DateTime.UtcNow,

@@ -15,7 +15,7 @@ export interface ModelProposal {
   uncertainty: 'medium' | 'high'; uncertaintyExplanation: string; risks: string[];
 }
 export interface AnalysisProposal extends ModelProposal {
-  version: 1; market: AnalysisMarket; provider: 'Groq'; model: string; providerRequestId: string;
+  version: 1; market: AnalysisMarket; provider: string; model: string; providerRequestId: string;
   generatedAt: number; expiresAt: number; dataAsOf: number; fetchedAt: number;
   interval: '1h' | '1d'; observationKind: 'closed-candle' | 'daily-reference';
   derivedFrom?: 'EUR/USD'; observations: number; lastValue: number; indicators: Indicators;
@@ -44,8 +44,8 @@ export function parseAnalysisProposal(value: unknown, expected: AnalysisMarket, 
   const row = record(value), market = parseAnalysisMarket(row.market);
   parseModelProposal(Object.fromEntries(['action', 'explanation', 'conflictingSignals', 'uncertainty', 'uncertaintyExplanation', 'risks'].map(key => [key, row[key]])));
   const daily = expected.source === 'frankfurter';
-  if (market.source !== expected.source || market.pair !== expected.pair || row.version !== 1 || row.provider !== 'Groq'
-    || row.model !== 'openai/gpt-oss-20b' || !text(row.providerRequestId)
+  if (market.source !== expected.source || market.pair !== expected.pair || row.version !== 1 || !text(row.provider)
+    || !text(row.model) || !text(row.providerRequestId)
     || row.interval !== (daily ? '1d' : '1h') || row.observationKind !== (daily ? 'daily-reference' : 'closed-candle')
     || row.derivedFrom !== (expected.pair === 'USD/EUR' ? 'EUR/USD' : undefined)) throw new Error('Analysis does not match the selected market or model.');
   for (const key of ['generatedAt', 'expiresAt', 'dataAsOf', 'fetchedAt']) {

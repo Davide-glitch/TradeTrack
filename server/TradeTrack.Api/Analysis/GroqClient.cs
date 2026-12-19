@@ -9,8 +9,9 @@ using TradeTrack.Api.Contracts;
 namespace TradeTrack.Api.Analysis;
 
 /// <summary>
-/// Calls the Groq LLM API (OpenAI-compatible chat completions) with a STRICT JSON schema,
-/// then validates the answer. The API key lives only on this server.
+/// Calls the active AI provider through the OpenAI-compatible chat completions API with a STRICT JSON schema,
+/// then validates the answer. Groq in the cloud by default; Analysis:Provider = "Local" uses a local model (Ollama).
+/// The Groq API key lives only on this server and is only sent to providers that need it.
 /// </summary>
 public class GroqClient(IHttpClientFactory http, IOptionsMonitor<AnalysisOptions> options)
 {
@@ -23,7 +24,8 @@ public class GroqClient(IHttpClientFactory http, IOptionsMonitor<AnalysisOptions
     public async Task<(ModelProposal Proposal, string RequestId)> AnalyzeAsync(AnalysisData data, IndicatorSet indicators, CancellationToken ct)
     {
         var settings = options.CurrentValue;
-        if (string.IsNullOrWhiteSpace(settings.GroqApiKey))
+        var ai = settings.Active;
+        if (ai.NeedsKey && string.IsNullOrWhiteSpace(settings.GroqApiKey))
             throw new ApiError(StatusCodes.Status503ServiceUnavailable, "AI is not configured on the server (Analysis:GroqApiKey is missing).");
         var strings = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" } };
         var schema = new JsonObject
@@ -65,8 +67,7 @@ public class GroqClient(IHttpClientFactory http, IOptionsMonitor<AnalysisOptions
         };
         var body = new JsonObject
         {
-            ["model"] = settings.Model,
-            ["reasoning_effort"] = "low",
+            ["model"] = ai.Model,
             ["max_completion_tokens"] = 2048,
             ["response_format"] = new JsonObject
             {
@@ -77,16 +78,20 @@ public class GroqClient(IHttpClientFactory http, IOptionsMonitor<AnalysisOptions
                 new JsonObject { ["role"] = "system", ["content"] = SystemPrompt },
                 new JsonObject { ["role"] = "user", ["content"] = user.ToJsonString() }),
         };
+        if (!string.IsNullOrWhiteSpace(ai.ReasoningEffort)) body["reasoning_effort"] = ai.ReasoningEffort;
 
+        // Each provider has its own time limit (a local model is slower than Groq).
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(5, ai.TimeoutSeconds)));
         HttpResponseMessage response;
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint)
+            using var request = new HttpRequestMessage(HttpMethod.Post, ai.Endpoint)
             {
                 Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
             };
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.GroqApiKey);
-            response = await http.CreateClient(ClientName).SendAsync(request, ct);
+            if (ai.NeedsKey) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.GroqApiKey);
+            response = await http.CreateClient(ClientName).SendAsync(request, timeout.Token);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
@@ -108,10 +113,10 @@ public class GroqClient(IHttpClientFactory http, IOptionsMonitor<AnalysisOptions
                     : "The AI model is unavailable. No paid fallback is used.");
             try
             {
-                var envelope = JsonNode.Parse(await response.Content.ReadAsStringAsync(ct))!.AsObject();
+                var envelope = JsonNode.Parse(await response.Content.ReadAsStringAsync(timeout.Token))!.AsObject();
                 var id = envelope["id"]?.GetValue<string>();
                 var choices = envelope["choices"]?.AsArray();
-                if (id is null || id.Length is < 3 or > 200 || envelope["model"]?.GetValue<string>() != settings.Model || choices is not { Count: 1 })
+                if (id is null || id.Length is < 3 or > 200 || envelope["model"]?.GetValue<string>() != ai.Model || choices is not { Count: 1 })
                     throw Failed();
                 var choice = choices[0]!.AsObject();
                 var message = choice["message"]!.AsObject();

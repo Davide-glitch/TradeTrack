@@ -46,7 +46,7 @@ The phone **never** talks to the database and never holds a database password or
 | Password hashing | ASP.NET Core Identity `PasswordHasher` | built in | PBKDF2 + salt; passwords never stored |
 | API documentation | OpenAPI + Swagger UI (Swashbuckle.AspNetCore.SwaggerUI) | 10.0 / 10.3.1 | Try every endpoint at `/swagger` |
 | AI | Groq API, model `openai/gpt-oss-20b` | — | Free-tier LLM with strict JSON output |
-| Backend tests | xUnit + Microsoft.AspNetCore.Mvc.Testing | 2.9 / 10.0.15 | 27 tests against a real SQL Server test database |
+| Backend tests | xUnit + Microsoft.AspNetCore.Mvc.Testing | 2.9 / 10.0.15 | 28 tests against a real SQL Server test database |
 | App tests | Node.js test runner | Node 22+ | 70 tests (logic, API client, market parsers) |
 
 ---
@@ -227,6 +227,8 @@ Screen (e.g. Journal "Save Trade")
 7. Call Groq with a strict JSON schema → keep only **BUY/SELL/WAIT**; the explanation is replaced by **server-verified facts** (anti-hallucination).
 8. Save to `AnalysisCache` (15 min for hourly data, 1 h for daily) → return.
 
+**Switchable AI provider:** the AI is a setting, not hard-coded. In `appsettings.json`, `Analysis:Provider` is `Groq` (cloud, the default) or `Local` (a model running on this computer through Ollama, `qwen3:8b`, no API key and no cost). Both speak the same OpenAI-compatible API, so the code is the same; only the address and the model change. Tested with a real local answer: 36 s on the demo laptop, against about 1 s on Groq.
+
 ---
 
 ## 8. Scalability
@@ -272,7 +274,7 @@ cd C:\Student\TradeTracker\TradeTracker
 npm run web                               # web app on http://localhost:8081
 
 # 3. Tests
-cd C:\Student\TradeTracker\TradeTracker\server; dotnet test      # 27 backend tests (uses TradeTrackDb_Tests)
+cd C:\Student\TradeTracker\TradeTracker\server; dotnet test      # 28 backend tests (uses TradeTrackDb_Tests)
 cd C:\Student\TradeTracker\TradeTracker; npm test                # 70 app tests
 ```
 
