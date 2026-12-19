@@ -55,8 +55,9 @@ public class MarketHistoryService(IHttpClientFactory http, IMemoryCache cache, T
         string url;
         if (market.Source == "binance")
             url = $"https://data-api.binance.vision/api/v3/klines?symbol={market.Pair.Replace("/", "")}&interval=1h&limit=201";
-        else if (market.Source == "kraken")
-            url = $"https://api.kraken.com/0/public/OHLC?pair={(market.Pair.StartsWith("BTC") ? "XBTUSD" : "ETHUSD")}&interval=60";
+        else if (market.Source is "kraken" or "gold")
+            // Gold: Kraken's PAXG/USD (a token backed by one troy ounce of gold) has hourly prices, unlike the free gold APIs.
+            url = $"https://api.kraken.com/0/public/OHLC?pair={(market.Source == "gold" ? "PAXGUSD" : market.Pair.StartsWith("BTC") ? "XBTUSD" : "ETHUSD")}&interval=60";
         else
         {
             var parts = (market.Pair == "USD/EUR" ? "EUR/USD" : market.Pair).Split('/');
@@ -93,7 +94,8 @@ public class MarketHistoryService(IHttpClientFactory http, IMemoryCache cache, T
     public static AnalysisData ParseCrypto(JsonNode? raw, AnalysisMarket market, long now)
     {
         JsonArray rows;
-        if (market.Source == "kraken")
+        var kraken = market.Source is "kraken" or "gold";
+        if (kraken)
         {
             var envelope = raw as JsonObject ?? throw new ApiError(503, "Kraken returned an invalid history envelope.");
             if (envelope["error"] is not JsonArray errors) throw new ApiError(503, "Kraken returned an invalid history envelope.");
@@ -104,7 +106,7 @@ public class MarketHistoryService(IHttpClientFactory http, IMemoryCache cache, T
                     throw new ApiError(429, "Kraken public history is rate limited. Retry later.", DateTime.UtcNow.AddMinutes(1));
                 throw new ApiError(503, "Kraken history unavailable.");
             }
-            var aliases = market.Pair == "BTC/USD" ? new[] { "XXBTZUSD", "XBTUSD" } : ["XETHZUSD", "ETHUSD"];
+            string[] aliases = market.Source == "gold" ? ["PAXGUSD"] : market.Pair == "BTC/USD" ? ["XXBTZUSD", "XBTUSD"] : ["XETHZUSD", "ETHUSD"];
             var result = envelope["result"] as JsonObject;
             var key = result?.Select(p => p.Key).FirstOrDefault(aliases.Contains);
             rows = key is not null && result![key] is JsonArray arr ? arr : throw new ApiError(422, "Kraken returned history for a different market.");
@@ -115,8 +117,8 @@ public class MarketHistoryService(IHttpClientFactory http, IMemoryCache cache, T
         var parsed = new List<(long Time, double Close)>();
         foreach (var node in rows)
         {
-            if (node is not JsonArray row || row.Count != (market.Source == "kraken" ? 8 : 12)) throw new ApiError(422, "Malformed exchange history.");
-            var start = market.Source == "kraken" ? row[0]!.GetValue<long>() * 1000 : row[0]!.GetValue<long>();
+            if (node is not JsonArray row || row.Count != (kraken ? 8 : 12)) throw new ApiError(422, "Malformed exchange history.");
+            var start = kraken ? row[0]!.GetValue<long>() * 1000 : row[0]!.GetValue<long>();
             if (start <= 0 || start % Hour != 0 || (market.Source == "binance" && row[6]!.GetValue<long>() != start + Hour - 1))
                 throw new ApiError(422, "Invalid candle timestamps.");
             parsed.Add((start + Hour, Positive(row[4])));
@@ -126,7 +128,7 @@ public class MarketHistoryService(IHttpClientFactory http, IMemoryCache cache, T
         if (parsed.Any(r => r.Time > now / Hour * Hour + Hour)) throw new ApiError(422, "Future candle timestamps.");
         var closed = parsed.Where(r => r.Time <= now).TakeLast(200).ToList();
         if (closed.Count < 100 || now - closed[^1].Time > 2 * Hour) throw new ApiError(422, "Insufficient or stale closed-candle history.");
-        return new AnalysisData(market, "1h", "closed-candle", null, closed.Select(r => r.Close).ToArray(), closed[^1].Time, now);
+        return new AnalysisData(market, "1h", "closed-candle", market.Source == "gold" ? "PAXG/USD" : null, closed.Select(r => r.Close).ToArray(), closed[^1].Time, now);
     }
 
     /// <summary>Daily reference rates from Frankfurter; USD/EUR is derived as 1 / EUR/USD and labelled as such.</summary>

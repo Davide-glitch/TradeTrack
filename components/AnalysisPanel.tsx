@@ -7,7 +7,7 @@ import { useNow } from '@/hooks/useNow';
 import { Button, ui } from './TradingUI';
 
 /** The AI models the server offers (appsettings.json → Analysis:Providers). */
-const MODELS = [{ id: 'Groq', label: 'Groq · gpt-oss-20b (cloud)' }, { id: 'Local', label: 'Qwen3 8B (local)' }];
+export const MODELS = [{ id: 'Groq', label: 'Groq · gpt-oss-20b (cloud)' }, { id: 'Local', label: 'Qwen3 8B (local)' }];
 const number = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 6 });
 export function AnalysisPanel({ market }: { market: AnalysisMarket }) {
   const [adult, setAdult] = useState(false);
@@ -31,7 +31,8 @@ export function AnalysisPanel({ market }: { market: AnalysisMarket }) {
   return <View style={ui.card}>
     <Text style={ui.title}>Online AI analysis · {market.pair}</Text>
     <Text style={ui.muted}>Experimental educational proposals only. AI can be wrong; this is not personal investment advice. No orders can be placed and no profit is guaranteed.</Text>
-    {market.source === 'gold' ? <Text accessibilityRole="alert" style={ui.text}>Analysis Unavailable: the current Gold history provides too few daily averages for the required indicators. Spot and historical display remain available.</Text> : <>
+    {market.source === 'gold' && <Text style={ui.muted}>Gold is analysed from Kraken’s PAXG/USD hourly prices: a token backed by one troy ounce of gold.</Text>}
+    {<>
       <Text style={ui.muted}>Runs on the TradeTrack server with your login. The AI key stays on the server; each account has a small daily AI allowance.</Text>
       <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: adult }} style={[ui.button, ui.secondary]} onPress={() => setAdult(!adult)}>
         <Text style={ui.buttonText}>{adult ? '✓ ' : ''}I am 18 or older</Text>
@@ -52,7 +53,8 @@ export function AnalysisPanel({ market }: { market: AnalysisMarket }) {
       {proposal && !expired && <View style={{ gap: 8 }}>
         <Text style={[ui.value, ui.blue]}>{proposal.action}</Text>
         <Text style={ui.text}>{proposal.market.source} · {proposal.market.pair} · {proposal.interval} · {proposal.observationKind}</Text>
-        {proposal.derivedFrom && <Text style={ui.blue}>Inverse-derived from EUR/USD · euros per US dollar.</Text>}
+        {proposal.derivedFrom === 'EUR/USD' && <Text style={ui.blue}>Inverse-derived from EUR/USD · euros per US dollar.</Text>}
+        {proposal.derivedFrom === 'PAXG/USD' && <Text style={ui.blue}>Gold price from Kraken’s PAXG/USD (one token = one troy ounce of gold).</Text>}
         <Text style={ui.muted}>Provider: {proposal.provider} · Model: {proposal.model}</Text>
         <Text style={ui.muted}>{state.cached ? 'Cached genuine model response' : 'New model response'} · Generated: {new Date(proposal.generatedAt).toLocaleString()}</Text>
         <Text style={ui.muted}>Source data through: {new Date(proposal.dataAsOf).toLocaleString()} · {proposal.observations} observations</Text>

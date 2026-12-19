@@ -129,6 +129,70 @@ public class GroqClient(IHttpClientFactory http, IOptionsMonitor<AnalysisOptions
         }
     }
 
+    /// <summary>
+    /// General JSON chat call (used by the AI coach): strict JSON schema, the same provider rules, time limits and checks as above.
+    /// </summary>
+    public async Task<(JsonNode Content, string RequestId)> ChatJsonAsync(AiProvider ai, string systemPrompt, string userContent,
+        string schemaName, JsonObject schema, int maxTokens, CancellationToken ct)
+    {
+        var settings = options.CurrentValue;
+        if (ai.NeedsKey && string.IsNullOrWhiteSpace(settings.GroqApiKey))
+            throw new ApiError(StatusCodes.Status503ServiceUnavailable, "AI is not configured on the server (Analysis:GroqApiKey is missing).");
+        var body = new JsonObject
+        {
+            ["model"] = ai.Model,
+            ["max_completion_tokens"] = maxTokens,
+            ["response_format"] = new JsonObject
+            {
+                ["type"] = "json_schema",
+                ["json_schema"] = new JsonObject { ["name"] = schemaName, ["strict"] = true, ["schema"] = schema },
+            },
+            ["messages"] = new JsonArray(
+                new JsonObject { ["role"] = "system", ["content"] = systemPrompt },
+                new JsonObject { ["role"] = "user", ["content"] = userContent }),
+        };
+        if (!string.IsNullOrWhiteSpace(ai.ReasoningEffort)) body["reasoning_effort"] = ai.ReasoningEffort;
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(5, ai.TimeoutSeconds)));
+        HttpResponseMessage response;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, ai.Endpoint)
+            {
+                Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
+            };
+            if (ai.NeedsKey) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.GroqApiKey);
+            response = await http.CreateClient(ClientName).SendAsync(request, timeout.Token);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            throw Failed();
+        }
+        using (response)
+        {
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                throw new ApiError(StatusCodes.Status429TooManyRequests, "AI free quota exhausted or temporarily rate limited.", DateTime.UtcNow.AddMinutes(1));
+            if (!response.IsSuccessStatusCode)
+                throw new ApiError(StatusCodes.Status503ServiceUnavailable, response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+                    ? "AI credentials, region, or free-tier eligibility need attention on the server."
+                    : "The AI model is unavailable.");
+            try
+            {
+                var envelope = JsonNode.Parse(await response.Content.ReadAsStringAsync(timeout.Token))!.AsObject();
+                var id = envelope["id"]?.GetValue<string>();
+                var choices = envelope["choices"]?.AsArray();
+                if (id is null || envelope["model"]?.GetValue<string>() != ai.Model || choices is not { Count: 1 }) throw Failed();
+                var message = choices[0]!["message"]!.AsObject();
+                var content = message["content"]?.GetValue<string>();
+                if (choices[0]!["finish_reason"]?.GetValue<string>() != "stop" || content is null || content.Length > 16000) throw Failed();
+                return (JsonNode.Parse(content)!, id);
+            }
+            catch (ApiError) { throw; }
+            catch (Exception) { throw Failed(); }
+        }
+    }
+
     /// <summary>Strict validation of the model's JSON (same rules as parseModelProposal in the app).</summary>
     public static ModelProposal ParseModelProposal(JsonNode node)
     {

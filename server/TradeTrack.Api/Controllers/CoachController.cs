@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using TradeTrack.Api.Analysis;
 using TradeTrack.Api.Auth;
 using TradeTrack.Api.Contracts;
 using TradeTrack.Api.Data;
@@ -12,8 +13,12 @@ namespace TradeTrack.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/coach")]
-public class CoachController(TradeTrackDbContext db) : ControllerBase
+public class CoachController(TradeTrackDbContext db, CoachAdviceService coach) : ControllerBase
 {
+    /// <summary>Friendly AI coaching from the user's own journal. Body: { "provider": "Groq" | "Local", "focus": "overall" | "performance" | "sessions" }.</summary>
+    [HttpPost("ai-advice")]
+    public Task<CoachAdvice> AiAdvice(CoachAdviceRequest request, CancellationToken ct) => coach.AdviseAsync(User.UserId(), request, ct);
+
     [HttpGet("preferences")]
     public async Task<CoachPreferencesDto> GetPreferences()
     {

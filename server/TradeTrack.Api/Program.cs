@@ -56,6 +56,7 @@ builder.Services.AddSingleton<MarketHistoryService>();
 builder.Services.AddSingleton<GroqClient>();
 builder.Services.AddSingleton<GoldHistoryService>();
 builder.Services.AddScoped<AnalysisService>();
+builder.Services.AddScoped<CoachAdviceService>();
 
 // ── Web API plumbing ────────────────────────────────────────────────────────────────
 builder.Services.AddControllers();

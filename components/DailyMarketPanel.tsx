@@ -72,7 +72,7 @@ export function DailyMarketPanel({ category }: { category: 'Gold' | 'Forex' }) {
       {historyError && <Text accessibilityRole="alert" style={ui.red}>{historyError}</Text>}
       {category === 'Gold' && <Text style={ui.muted}>Completed UTC days only. Daily averages are distinct from spot prices and daily closes. History needs the free Gold-API key on the TradeTrack server; no key belongs in the mobile app.</Text>}
     </View>
-    {category === 'Forex' && <AnalysisPanel key={pair} market={{ source: 'frankfurter', pair }} />}
+    <AnalysisPanel key={pair} market={category === 'Gold' ? { source: 'gold', pair: 'XAU/USD' } : { source: 'frankfurter', pair }} />
     <Text style={ui.muted}>Source: {details.source}. Prices are public market data; your journal and coaching data are stored with your account on the TradeTrack server and are never sent to market data providers.</Text>
   </ScrollView>;
 }

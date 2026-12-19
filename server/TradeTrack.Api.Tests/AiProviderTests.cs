@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using TradeTrack.Api.Analysis;
 using TradeTrack.Api.Contracts;
 using Xunit;
@@ -31,5 +32,11 @@ public class AiProviderTests
         Assert.Equal("Local", options.Resolve(null).Name);
         Assert.Equal("Groq", options.Resolve("groq").Name);
         Assert.Throws<ApiError>(() => options.Resolve("Unknown"));
+
+        // The AI coach answer is tidied (at most 3 items, trimmed) and refused when fields are missing.
+        var advice = CoachAdviceService.ParseAdvice(JsonNode.Parse("""{"summary":" Good week. ","strengths":["a1","b2","c3","d4"],"watchOut":["Tilt after losses"],"advice":["Take a break"],"encouragement":"Keep going!"}""")!);
+        Assert.Equal("Good week.", advice.Summary);
+        Assert.Equal(3, advice.Strengths.Length);
+        Assert.Throws<FormatException>(() => CoachAdviceService.ParseAdvice(JsonNode.Parse("""{"summary":"Only this"}""")!));
     }
 }

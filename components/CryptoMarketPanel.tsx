@@ -20,7 +20,7 @@ export default function CryptoMarketPanel() {
       <Text style={ui.title}>AI Trading Agent</Text>
       <Text style={ui.text}>{details.name} Spot market data</Text>
       <Text style={ui.muted}>Market data refreshes every 30 seconds while this screen is open and the app is active. Prices are snapshots, not a streaming feed.</Text>
-      <Text style={ui.text}>{exchange === 'kraken' ? 'Online AI analysis is available for the selected market. This app cannot place orders or access exchange accounts.' : 'Explore market prices and hourly history. This app cannot place orders or access exchange accounts.'}</Text>
+      <Text style={ui.text}>Online AI analysis is available for the selected market. This app cannot place orders or access exchange accounts.</Text>
     </View>
     <View style={ui.card}>
       <Text style={ui.title}>Exchange</Text>
@@ -66,7 +66,7 @@ export default function CryptoMarketPanel() {
       </> : <Text style={ui.muted}>{loading ? 'Loading hourly price history…' : 'No price history is available. Use Refresh to retry.'}</Text>}
       {data[selected].historyError ? <Text accessibilityRole="alert" style={ui.red}>{data[selected].historyError}</Text> : null}
     </View>
-    {exchange === 'kraken' && <AnalysisPanel key={`${exchange}:${selected}`} market={{ source: exchange, pair: pairLabel(exchange, selected) }} />}
+    {<AnalysisPanel key={`${exchange}:${selected}`} market={{ source: exchange, pair: pairLabel(exchange, selected) }} />}
     <Text style={ui.muted}>Source: {details.name}’s official public Spot market-data API at {details.host}. No API keys are required. If requests fail, check your connection and retry; regional or service restrictions may also prevent access.</Text>
   </ScrollView>;
 }

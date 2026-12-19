@@ -7,6 +7,7 @@ import { useTrades } from '@/hooks/useTrades';
 import { useNow } from '@/hooks/useNow';
 import { Button, Metrics, SessionCard, ui } from '@/components/TradingUI';
 import { duration, sessionSeconds } from '@/utils/statistics';
+import { AiCoachPanel } from '@/components/AiCoachPanel';
 
 export default function SessionsScreen() {
   const { sessions, trades, mode, setMode, refresh, loading } = useTrades();
@@ -71,6 +72,7 @@ export default function SessionsScreen() {
       {error ? <Text accessibilityRole="alert" style={ui.red}>{error}</Text> : null}
       {mode === 'real' && <Text style={ui.title}>Session history</Text>}
     </View>}
+    ListFooterComponent={mode === 'real' ? <AiCoachPanel focus="sessions" /> : undefined}
     renderItem={({ item }) => <SessionCard session={item} trades={trades} now={now} />}
     ListEmptyComponent={mode === 'real' ? <Text style={ui.muted}>{loading ? 'Loading sessions…' : 'Completed sessions will appear here. Tap a session to see all its trades.'}</Text> : undefined}
   />;

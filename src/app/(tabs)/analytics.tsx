@@ -5,6 +5,7 @@ import { Button, DataSourceSwitch, Metrics, PnlChart, SessionCard, TradeSummary,
 import { duration, tradingSeconds } from '@/utils/statistics';
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { AiCoachPanel } from '@/components/AiCoachPanel';
 
 export default function AnalyticsScreen() {
     const { trades, sessions, mode } = useTrades();
@@ -118,6 +119,7 @@ export default function AnalyticsScreen() {
                 {!trades.length && <Text style={ui.muted}>No saved trades yet.</Text>}
                 <Button title="View full journal" secondary onPress={() => router.navigate('/journal')} />
             </View>
+            <AiCoachPanel focus="performance" />
         </ScrollView>
     );
 }

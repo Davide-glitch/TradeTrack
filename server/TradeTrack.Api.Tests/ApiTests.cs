@@ -47,7 +47,7 @@ public class FakeInternet : HttpMessageHandler
                 var open = (now / Hour * Hour - (719 - i) * Hour) / 1000;
                 rows.Add(new JsonArray(open, "1", "1", "1", (60000 + i * 10 + Math.Sin(i) * 50).ToString("F2", System.Globalization.CultureInfo.InvariantCulture), "1", "1", 1));
             }
-            var key = url.Contains("XBTUSD") ? "XXBTZUSD" : "XETHZUSD";
+            var key = url.Contains("PAXGUSD") ? "PAXGUSD" : url.Contains("XBTUSD") ? "XXBTZUSD" : "XETHZUSD";
             body = new JsonObject { ["error"] = new JsonArray(), ["result"] = new JsonObject { [key] = rows, ["last"] = 0 } }.ToJsonString();
         }
         else return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
@@ -209,10 +209,12 @@ public class ApiTests(TradeTrackFactory factory) : IClassFixture<TradeTrackFacto
     }
 
     [Fact]
-    public async Task Gold_analysis_is_refused_instead_of_invented()
+    public async Task Gold_analysis_uses_the_gold_backed_PAXG_price_and_says_so()
     {
         var client = await SignedInClient();
         var response = await client.PostAsJsonAsync("/api/analysis", new { source = "gold", pair = "XAU/USD" });
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var proposal = (await response.Content.ReadFromJsonAsync<JsonObject>())!["proposal"]!;
+        Assert.Equal("PAXG/USD", proposal["derivedFrom"]!.GetValue<string>());
     }
 }

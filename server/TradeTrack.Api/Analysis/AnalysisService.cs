@@ -34,9 +34,6 @@ public class AnalysisService(TradeTrackDbContext db, MarketHistoryService histor
     {
         if (!Markets.IsAllowed(request.Source, request.Pair)) throw ApiError.BadRequest("Unsupported market or invalid request.");
         var market = new AnalysisMarket(request.Source!, request.Pair!);
-        if (market.Source == "gold")
-            throw new ApiError(StatusCodes.Status422UnprocessableEntity,
-                "Gold analysis needs at least 100 observations; the free daily-average history has fewer. No indicators or AI proposal were invented.");
 
         var gate = MarketLocks.GetOrAdd($"{market.Source}:{market.Pair}", _ => new SemaphoreSlim(1, 1));
         if (!await gate.WaitAsync(TimeSpan.FromSeconds(45), ct))
@@ -78,6 +75,15 @@ public class AnalysisService(TradeTrackDbContext db, MarketHistoryService histor
             return new AnalysisResponse(result, false);
         }
         finally { gate.Release(); }
+    }
+
+    /// <summary>Counts one cloud AI call against the same daily limits (used by the AI coach).</summary>
+    public async Task ReserveCloudCallAsync(int userId, AnalysisOptions settings, CancellationToken ct)
+    {
+        var usage = await CheckQuotaAsync(userId, settings, ct);
+        usage.Calls++;
+        usage.LastCallAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task<AiUsage> CheckQuotaAsync(int userId, AnalysisOptions settings, CancellationToken ct)

@@ -8,6 +8,7 @@ import { useTrades } from '@/hooks/useTrades';
 import { useNow } from '@/hooks/useNow';
 import { DEFAULT_COACH_PREFERENCES, weeklyInsights, type CoachPreferences } from '@/utils/coach';
 import { coachInsight } from '@/utils/trades';
+import { AiCoachPanel } from '@/components/AiCoachPanel';
 
 function Preferences({ value, onSaved }: { value: CoachPreferences; onSaved: () => Promise<void> }) {
   const [draft, setDraft] = useState(() => Object.fromEntries(Object.entries(value).map(([key, v]) => [key, String(v)])));
@@ -91,6 +92,7 @@ export default function TradingPsychologyCoachScreen() {
       <Button title={settings ? 'Hide coaching thresholds' : 'Adjust coaching thresholds'} secondary onPress={() => setSettings(!settings)} />
       {settings && <Preferences key={JSON.stringify(coachPreferences)} value={coachPreferences} onSaved={refresh} />}
       <Text style={ui.muted}>Trade timestamps describe recorded times. Session elapsed time includes time with the app closed. Missing times and feelings are never inferred. Observations may change when you edit or delete a trade.</Text>
+      <AiCoachPanel focus="overall" />
     </>}
   </ScrollView>;
 }
