@@ -229,7 +229,7 @@ Screen (e.g. Journal "Save Trade")
 
 **AI coach (`POST /api/coach/ai-advice`):** the server reads the user's own journal from SQL Server (results, emotions, strategies, check-ins, sessions), calculates the statistics itself, and asks the chosen model for friendly habit and mindset advice in a strict JSON format. The card is on the Coach, Analytics and Sessions screens. No buy/sell advice; the numbers on the card come from the server, not the AI.
 
-**Switchable AI provider:** the AI is a setting, not hard-coded. In `appsettings.json`, `Analysis:Provider` is `Groq` (cloud, the default) or `Local` (a model running on this computer through Ollama, `qwen3:8b`, no API key and no cost). Both speak the same OpenAI-compatible API, so the code is the same; only the address and the model change. In the app, two buttons above "Analyze Market" let the user pick the model for each request: if Groq is unavailable, the user switches to the local model. Tested with a real local answer: 36 s on the demo laptop, against about 1 s on Groq.
+**Switchable AI provider:** the AI is a setting, not hard-coded. In `appsettings.json`, `Analysis:Provider` is `Groq` (cloud, the default) or `Local` (a model running on this computer through Ollama, `qwen3:8b`, no API key and no cost). Both speak the same OpenAI-compatible API, so the code is the same; only the address and the model change. In the app, two buttons above "Analyze Market" let the user pick the model for each request: if Groq is unavailable, the user switches to the local model. Tested with real local answers: about 5-8 s on the demo laptop (RTX 4070), with Qwen3's thinking step turned off and the model kept loaded.
 
 ---
 

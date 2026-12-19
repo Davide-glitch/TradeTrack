@@ -31,12 +31,14 @@ export class AnalysisFeed {
   private controller?: AbortController;
   constructor(private market: AnalysisMarket, private publish: (state: AnalysisState) => void, private load = requestAnalysis) {}
   private emit(state: AnalysisState) { this.state = state; this.publish(state); }
+  /** Switching model clears a wait or error that came from the other model. */
+  clearRetry() { if (this.state.retryAt || this.state.error) this.emit({ ...this.state, retryAt: 0, error: undefined }); }
   setActive(active: boolean) {
     this.active = active;
     if (!active) { this.epoch++; this.controller?.abort(); this.controller = undefined; this.emit({ ...this.state, loading: false }); }
   }
   async analyze(provider?: string) {
-    if (!this.active || this.state.loading || this.state.retryAt > Date.now()) return;
+    if (!this.active || this.state.loading || (provider !== 'Local' && this.state.retryAt > Date.now())) return;
     const epoch = ++this.epoch, controller = new AbortController(); this.controller = controller;
     this.emit({ loading: true, retryAt: 0 });
     const timer = setTimeout(() => {
@@ -47,7 +49,7 @@ export class AnalysisFeed {
     try {
       const result = await this.load(this.market, controller.signal, provider);
       if (this.epoch !== epoch || controller.signal.aborted) return;
-      this.emit({ loading: false, retryAt: Date.now() + 10000, ...result });
+      this.emit({ loading: false, retryAt: 0, ...result });
     } catch (error) {
       if (this.epoch !== epoch || controller.signal.aborted) return;
       this.emit({ loading: false, retryAt: error instanceof AnalysisRequestError ? error.retryAt : 0,

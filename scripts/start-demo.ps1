@@ -85,10 +85,19 @@ foreach ($port in 5080, 8081) {
 }
 if ($stopped) { Start-Sleep -Seconds 2 } else { Ok 'nothing was running' }
 
+Step 'Building the API (about 30 seconds)'
+Push-Location -LiteralPath $api
+$buildOutput = dotnet build -nologo -v q 2>&1
+$built = $LASTEXITCODE -eq 0
+Pop-Location
+if (-not $built) { $buildOutput | Select-Object -Last 12 | ForEach-Object { Write-Host "   $_" -ForegroundColor Red }; Fail 'The API does not build. Read the errors above.' }
+Ok 'built'
+
 Step 'Starting the API (new window "TradeTrack API")'
-# Phone mode uses the "lan" launch profile (http://*:5080: all network interfaces, not only localhost).
-$launchProfile = if ($Phone) { 'lan' } else { 'http' }
-$apiCommand = "`$Host.UI.RawUI.WindowTitle = 'TradeTrack API - port 5080 - close to stop'; Set-Location -LiteralPath '$api'; dotnet run --launch-profile $launchProfile"
+# The built API is started directly: faster and more reliable than "dotnet run".
+# Phone mode listens on all network interfaces (http://*:5080); otherwise only this computer can reach it.
+$urls = if ($Phone) { 'http://*:5080' } else { 'http://localhost:5080' }
+$apiCommand = "`$Host.UI.RawUI.WindowTitle = 'TradeTrack API - port 5080 - close to stop'; Set-Location -LiteralPath '$api'; `$env:ASPNETCORE_ENVIRONMENT = 'Development'; `$env:ASPNETCORE_URLS = '$urls'; dotnet bin\Debug\net10.0\TradeTrack.Api.dll"
 Start-Process powershell -ArgumentList '-NoExit', '-ExecutionPolicy', 'Bypass', '-Command', $apiCommand
 $health = $null
 $deadline = (Get-Date).AddSeconds(150)

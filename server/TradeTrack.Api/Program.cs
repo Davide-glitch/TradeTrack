@@ -89,6 +89,10 @@ if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
     await scope.ServiceProvider.GetRequiredService<TradeTrackDbContext>().Database.MigrateAsync();
 }
 
+// Load the local AI model in the background now, so the first analysis is fast.
+foreach (var provider in app.Services.GetRequiredService<IOptionsMonitor<AnalysisOptions>>().CurrentValue.Providers.Values)
+    app.Services.GetRequiredService<GroqClient>().KeepWarm(provider);
+
 app.UseExceptionHandler();
 app.UseCors();
 app.UseAuthentication();

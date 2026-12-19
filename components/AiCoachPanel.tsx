@@ -13,7 +13,7 @@ const money = (value: number) => `${value < 0 ? '-' : '+'}$${Math.abs(value).toF
 
 /** Friendly AI coaching from the user's own journal. The numbers come from the server; the AI only explains them. */
 export function AiCoachPanel({ focus }: { focus: CoachFocus }) {
-  const [model, setModel] = useState('Groq');
+  const [model, setModel] = useState('Local');
   const [state, setState] = useState<{ loading: boolean; advice?: CoachAdvice; error?: string }>({ loading: false });
   const busy = useRef(false);
   const ask = async () => {
@@ -32,13 +32,13 @@ export function AiCoachPanel({ focus }: { focus: CoachFocus }) {
     <Text style={ui.muted}>AI model</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {MODELS.map(option => <TouchableOpacity key={option.id} accessibilityRole="radio" accessibilityState={{ selected: model === option.id }}
-        disabled={state.loading} style={[ui.button, model === option.id ? null : ui.secondary, { flexGrow: 1 }]} onPress={() => setModel(option.id)}>
+        disabled={state.loading} style={[ui.button, model === option.id ? null : ui.secondary, { flexGrow: 1 }]} onPress={() => { setModel(option.id); setState({ loading: false }); }}>
         <Text style={ui.buttonText}>{model === option.id ? '✓ ' : ''}{option.label}</Text>
       </TouchableOpacity>)}
     </View>
     <Button title={state.loading ? 'Thinking…' : 'Ask the AI coach'} disabled={state.loading} onPress={() => void ask()} />
     {state.loading && <><ActivityIndicator accessibilityLabel="Asking the AI coach" color="#58a6ff" />
-      <Text style={ui.muted}>Reading your journal and asking the AI…{model === 'Local' ? ' The local model runs on the server computer and takes about half a minute.' : ''}</Text></>}
+      <Text style={ui.muted}>Reading your journal and asking the AI…{model === 'Local' ? ' The local model answers in a few seconds.' : ''}</Text></>}
     {state.error && <Text accessibilityRole="alert" style={ui.red}>{state.error}</Text>}
     {advice && <View style={{ gap: 6 }}>
       <Text style={ui.muted}>Provider: {advice.provider} · Model: {advice.model}</Text>

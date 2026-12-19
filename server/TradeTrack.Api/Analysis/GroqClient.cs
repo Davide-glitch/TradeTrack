@@ -122,6 +122,7 @@ public class GroqClient(IHttpClientFactory http, IOptionsMonitor<AnalysisOptions
                 var content = message["content"]?.GetValue<string>();
                 if (choice["finish_reason"]?.GetValue<string>() != "stop" || message["refusal"] is JsonValue || content is null || content.Length > 16000)
                     throw Failed();
+                KeepWarm(ai);
                 return (ExplanationVerifier.Verify(ParseModelProposal(JsonNode.Parse(content)!), indicators), id);
             }
             catch (ApiError) { throw; }
@@ -186,11 +187,27 @@ public class GroqClient(IHttpClientFactory http, IOptionsMonitor<AnalysisOptions
                 var message = choices[0]!["message"]!.AsObject();
                 var content = message["content"]?.GetValue<string>();
                 if (choices[0]!["finish_reason"]?.GetValue<string>() != "stop" || content is null || content.Length > 16000) throw Failed();
+                KeepWarm(ai);
                 return (JsonNode.Parse(content)!, id);
             }
             catch (ApiError) { throw; }
             catch (Exception) { throw Failed(); }
         }
+    }
+
+    /// <summary>
+    /// Keeps a local model loaded in memory for 2 hours (Ollama unloads idle models after 5 minutes, and loading takes seconds).
+    /// Fire-and-forget; cloud providers are skipped.
+    /// </summary>
+    public void KeepWarm(AiProvider ai)
+    {
+        if (ai.NeedsKey || !Uri.TryCreate(ai.Endpoint, UriKind.Absolute, out var endpoint)) return;
+        var body = new JsonObject { ["model"] = ai.Model, ["keep_alive"] = "2h" }.ToJsonString();
+        _ = Task.Run(async () =>
+        {
+            try { await http.CreateClient(ClientName).PostAsync(new Uri(endpoint, "/api/generate"), new StringContent(body, Encoding.UTF8, "application/json")); }
+            catch (Exception) { /* the model is simply loaded on the next request */ }
+        });
     }
 
     /// <summary>Strict validation of the model's JSON (same rules as parseModelProposal in the app).</summary>
