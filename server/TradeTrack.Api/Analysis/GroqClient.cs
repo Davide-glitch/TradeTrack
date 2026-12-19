@@ -21,10 +21,9 @@ public class GroqClient(IHttpClientFactory http, IOptionsMonitor<AnalysisOptions
 
     private const string SystemPrompt = "You explain experimental market analysis for an adult university demo. This is not personal financial advice. Choose BUY, SELL or WAIT as a hypothetical research proposal using ONLY the supplied source observations and calculated indicators. You cannot trade. Never invent prices, indicators, news, probability of profit, or guaranteed returns. Distinguish daily reference rates from hourly closing candles; inverse-derived rates must be identified. Explain conflicting signals or explicitly say none are clear from supplied evidence. Describe material uncertainty and risk. Do not give position sizes, leverage, order prices, targets or execution instructions. Use short plain text, not markdown, and at most 5 items per array, each under 1800 characters. Give 1 or more conflictingSignals and risks. Do not repeat numeric indicator values in prose; the app displays the exact server-calculated values separately.";
 
-    public async Task<(ModelProposal Proposal, string RequestId)> AnalyzeAsync(AnalysisData data, IndicatorSet indicators, CancellationToken ct)
+    public async Task<(ModelProposal Proposal, string RequestId)> AnalyzeAsync(AnalysisData data, IndicatorSet indicators, AiProvider ai, CancellationToken ct)
     {
         var settings = options.CurrentValue;
-        var ai = settings.Active;
         if (ai.NeedsKey && string.IsNullOrWhiteSpace(settings.GroqApiKey))
             throw new ApiError(StatusCodes.Status503ServiceUnavailable, "AI is not configured on the server (Analysis:GroqApiKey is missing).");
         var strings = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" } };

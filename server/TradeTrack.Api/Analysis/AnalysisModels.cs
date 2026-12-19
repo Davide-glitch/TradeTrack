@@ -26,6 +26,16 @@ public class AnalysisOptions
     public AiProvider Active => Providers.FirstOrDefault(p => string.Equals(p.Key, Provider, StringComparison.OrdinalIgnoreCase)).Value
         ?? new AiProvider { Endpoint = GroqClient.Endpoint, Model = "openai/gpt-oss-20b", ReasoningEffort = "low" };
     public string Model => Active.Model;
+
+    /// <summary>The provider the user picked in the app, or the default one. Unknown names are refused.</summary>
+    public (string Name, AiProvider Provider) Resolve(string? requested)
+    {
+        if (string.IsNullOrWhiteSpace(requested)) return (Provider, Active);
+        var match = Providers.FirstOrDefault(p => string.Equals(p.Key, requested, StringComparison.OrdinalIgnoreCase));
+        if (match.Value is not null) return (match.Key, match.Value);
+        if (Providers.Count == 0 && string.Equals(requested, "Groq", StringComparison.OrdinalIgnoreCase)) return ("Groq", Active);
+        throw TradeTrack.Api.Contracts.ApiError.BadRequest("Unknown AI provider.");
+    }
     /// <summary>Model calls allowed per UTC day for ALL users together (protects the free AI tier).</summary>
     public int GlobalDailyLimit { get; set; } = 20;
     /// <summary>Model calls allowed per user per UTC day.</summary>
@@ -101,5 +111,6 @@ public record AnalysisProposal(
     [property: JsonPropertyName("uncertaintyExplanation")] string UncertaintyExplanation,
     [property: JsonPropertyName("risks")] string[] Risks);
 
-public record AnalysisRequest([property: JsonPropertyName("source")] string? Source, [property: JsonPropertyName("pair")] string? Pair);
+public record AnalysisRequest([property: JsonPropertyName("source")] string? Source, [property: JsonPropertyName("pair")] string? Pair,
+    [property: JsonPropertyName("provider")] string? Provider = null);
 public record AnalysisResponse([property: JsonPropertyName("proposal")] AnalysisProposal Proposal, [property: JsonPropertyName("cached")] bool Cached);

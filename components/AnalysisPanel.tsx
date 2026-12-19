@@ -6,9 +6,12 @@ import type { AnalysisMarket } from '@/services/analysisContract';
 import { useNow } from '@/hooks/useNow';
 import { Button, ui } from './TradingUI';
 
+/** The AI models the server offers (appsettings.json → Analysis:Providers). */
+const MODELS = [{ id: 'Groq', label: 'Groq · gpt-oss-20b (cloud)' }, { id: 'Local', label: 'Qwen3 8B (local)' }];
 const number = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 6 });
 export function AnalysisPanel({ market }: { market: AnalysisMarket }) {
   const [adult, setAdult] = useState(false);
+  const [model, setModel] = useState('Groq');
   const [state, setState] = useState<AnalysisState>({ loading: false, retryAt: 0 });
   const [feed] = useState(() => new AnalysisFeed(market, setState));
   const now = useNow();
@@ -33,9 +36,16 @@ export function AnalysisPanel({ market }: { market: AnalysisMarket }) {
       <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: adult }} style={[ui.button, ui.secondary]} onPress={() => setAdult(!adult)}>
         <Text style={ui.buttonText}>{adult ? '✓ ' : ''}I am 18 or older</Text>
       </TouchableOpacity>
+      <Text style={ui.muted}>AI model</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {MODELS.map(option => <TouchableOpacity key={option.id} accessibilityRole="radio" accessibilityState={{ selected: model === option.id }}
+          disabled={state.loading} style={[ui.button, model === option.id ? null : ui.secondary, { flexGrow: 1 }]} onPress={() => setModel(option.id)}>
+          <Text style={ui.buttonText}>{model === option.id ? '✓ ' : ''}{option.label}</Text>
+        </TouchableOpacity>)}
+      </View>
       <Button title={state.loading ? 'Analyzing…' : 'Analyze Market'} disabled={!adult || state.loading || seconds > 0}
-        onPress={() => void feed.analyze()} />
-      {state.loading && <><ActivityIndicator accessibilityLabel="Requesting online AI analysis" color="#58a6ff" /><Text style={ui.muted}>Fetching server-verified history, calculating indicators, and contacting the AI model…</Text></>}
+        onPress={() => void feed.analyze(model)} />
+      {state.loading && <><ActivityIndicator accessibilityLabel="Requesting online AI analysis" color="#58a6ff" /><Text style={ui.muted}>Fetching server-verified history, calculating indicators, and contacting the AI model…{model === 'Local' ? ' The local model runs on the server computer and takes about half a minute.' : ''}</Text></>}
       {seconds > 0 && <Text style={ui.muted}>Retry available in {seconds} seconds.</Text>}
       {state.error && <Text accessibilityRole="alert" style={ui.red}>{state.error}</Text>}
       {expired && <Text accessibilityRole="alert" style={ui.red}>Analysis Unavailable: this proposal has expired. Analyze again.</Text>}

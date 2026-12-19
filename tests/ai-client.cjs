@@ -47,6 +47,15 @@ test('Analysis request goes to the TradeTrack API with the login token and only 
   const result = await client.requestAnalysis(market, new AbortController().signal);
   assert.equal(result.proposal.action, 'WAIT');
   assert.equal(result.cached, true);
+  // Choosing the local model sends its name with the market.
+  let body;
+  api.configureApi({ fetcher: async (url, options) => {
+    body = JSON.parse(options.body);
+    return response({ proposal: { ...proposal(), provider: 'Local', model: 'qwen3:8b' }, cached: false });
+  } });
+  const local = await client.requestAnalysis(market, new AbortController().signal, 'Local');
+  assert.deepEqual(body, { ...market, provider: 'Local' });
+  assert.equal(local.proposal.model, 'qwen3:8b');
 });
 
 test('Server errors, daily limits and malformed answers never become a recommendation', async () => {

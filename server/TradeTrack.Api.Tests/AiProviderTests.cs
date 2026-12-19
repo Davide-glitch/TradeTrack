@@ -1,4 +1,5 @@
 using TradeTrack.Api.Analysis;
+using TradeTrack.Api.Contracts;
 using Xunit;
 
 namespace TradeTrack.Api.Tests;
@@ -25,5 +26,10 @@ public class AiProviderTests
         Assert.Equal("qwen3:8b", options.Model);
         Assert.False(options.Active.NeedsKey);
         Assert.StartsWith("http://localhost:11434/", options.Active.Endpoint);
+
+        // The app can choose the model per request; unknown names are refused.
+        Assert.Equal("Local", options.Resolve(null).Name);
+        Assert.Equal("Groq", options.Resolve("groq").Name);
+        Assert.Throws<ApiError>(() => options.Resolve("Unknown"));
     }
 }

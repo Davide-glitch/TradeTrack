@@ -7,10 +7,11 @@ export class AnalysisRequestError extends Error {
 export interface AnalysisState { loading: boolean; proposal?: AnalysisProposal; error?: string; retryAt: number; cached?: boolean }
 
 /** Asks the TradeTrack server (POST /api/analysis, authenticated with the user's JWT) and re-validates the answer. */
-export async function requestAnalysis(market: AnalysisMarket, signal: AbortSignal): Promise<{ proposal: AnalysisProposal; cached: boolean }> {
+/** `provider` picks the AI model ("Groq" or "Local"); without it the server uses its default. */
+export async function requestAnalysis(market: AnalysisMarket, signal: AbortSignal, provider?: string): Promise<{ proposal: AnalysisProposal; cached: boolean }> {
   let raw: unknown;
   try {
-    raw = await apiRequest<unknown>('POST', '/api/analysis', market, { signal });
+    raw = await apiRequest<unknown>('POST', '/api/analysis', provider ? { ...market, provider } : market, { signal });
   } catch (error) {
     if (error instanceof ApiRequestError) {
       throw new AnalysisRequestError(error.message.length <= 600 ? error.message : 'Analysis Unavailable: the server could not complete the request.', error.retryAt);
@@ -34,7 +35,7 @@ export class AnalysisFeed {
     this.active = active;
     if (!active) { this.epoch++; this.controller?.abort(); this.controller = undefined; this.emit({ ...this.state, loading: false }); }
   }
-  async analyze() {
+  async analyze(provider?: string) {
     if (!this.active || this.state.loading || this.state.retryAt > Date.now()) return;
     const epoch = ++this.epoch, controller = new AbortController(); this.controller = controller;
     this.emit({ loading: true, retryAt: 0 });
@@ -42,9 +43,9 @@ export class AnalysisFeed {
       if (this.epoch !== epoch) return;
       this.epoch++; controller.abort(); this.controller = undefined;
       this.emit({ loading: false, retryAt: 0, error: 'Analysis Unavailable: request timed out. Try again later.' });
-    }, 45000);
+    }, provider === 'Local' ? 200000 : 45000); // a local model on a laptop is much slower
     try {
-      const result = await this.load(this.market, controller.signal);
+      const result = await this.load(this.market, controller.signal, provider);
       if (this.epoch !== epoch || controller.signal.aborted) return;
       this.emit({ loading: false, retryAt: Date.now() + 10000, ...result });
     } catch (error) {

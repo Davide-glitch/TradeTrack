@@ -227,7 +227,7 @@ Screen (e.g. Journal "Save Trade")
 7. Call Groq with a strict JSON schema → keep only **BUY/SELL/WAIT**; the explanation is replaced by **server-verified facts** (anti-hallucination).
 8. Save to `AnalysisCache` (15 min for hourly data, 1 h for daily) → return.
 
-**Switchable AI provider:** the AI is a setting, not hard-coded. In `appsettings.json`, `Analysis:Provider` is `Groq` (cloud, the default) or `Local` (a model running on this computer through Ollama, `qwen3:8b`, no API key and no cost). Both speak the same OpenAI-compatible API, so the code is the same; only the address and the model change. Tested with a real local answer: 36 s on the demo laptop, against about 1 s on Groq.
+**Switchable AI provider:** the AI is a setting, not hard-coded. In `appsettings.json`, `Analysis:Provider` is `Groq` (cloud, the default) or `Local` (a model running on this computer through Ollama, `qwen3:8b`, no API key and no cost). Both speak the same OpenAI-compatible API, so the code is the same; only the address and the model change. In the app, two buttons above "Analyze Market" let the user pick the model for each request: if Groq is unavailable, the user switches to the local model. Tested with a real local answer: 36 s on the demo laptop, against about 1 s on Groq.
 
 ---
 

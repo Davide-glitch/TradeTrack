@@ -43,26 +43,33 @@ public class AnalysisService(TradeTrackDbContext db, MarketHistoryService histor
             throw new ApiError(StatusCodes.Status429TooManyRequests, "An analysis for this market is already running. Retry shortly.", DateTime.UtcNow.AddSeconds(30));
         try
         {
-            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            if (await ReadCacheAsync(market, now, ct) is { } cached) return new AnalysisResponse(cached, true);
-
             var settings = options.CurrentValue;
-            if (settings.Active.NeedsKey && string.IsNullOrWhiteSpace(settings.GroqApiKey))
+            var (providerName, ai) = settings.Resolve(request.Provider);
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            // A saved answer is reused only if it came from the model the user chose.
+            if (await ReadCacheAsync(market, now, ct) is { } cached && string.Equals(cached.Provider, providerName, StringComparison.OrdinalIgnoreCase))
+                return new AnalysisResponse(cached, true);
+
+            if (ai.NeedsKey && string.IsNullOrWhiteSpace(settings.GroqApiKey))
                 throw new ApiError(StatusCodes.Status503ServiceUnavailable, "AI is not configured on the server (Analysis:GroqApiKey is missing).");
-            var usage = await CheckQuotaAsync(userId, settings, ct);
+            // The daily limits protect the free cloud tier. A local model costs nothing, so it has no limit.
+            var usage = ai.NeedsKey ? await CheckQuotaAsync(userId, settings, ct) : null;
             // History failures do not use up the user's AI quota.
             var data = await history.GetAsync(market, ct);
             var indicators = Indicators.Calculate(data.Values);
 
             // Reserve the quota BEFORE calling the model, so failed or slow model calls still count.
-            usage.Calls++;
-            usage.LastCallAt = DateTime.UtcNow;
-            await db.SaveChangesAsync(ct);
+            if (usage is not null)
+            {
+                usage.Calls++;
+                usage.LastCallAt = DateTime.UtcNow;
+                await db.SaveChangesAsync(ct);
+            }
 
-            var (proposal, requestId) = await groq.AnalyzeAsync(data, indicators, ct);
+            var (proposal, requestId) = await groq.AnalyzeAsync(data, indicators, ai, ct);
             var generatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var hourly = data.Interval == "1h";
-            var result = new AnalysisProposal(1, market, settings.Provider, settings.Model, requestId, generatedAt,
+            var result = new AnalysisProposal(1, market, providerName, ai.Model, requestId, generatedAt,
                 Math.Min(generatedAt + (hourly ? 15 * 60_000 : Hour), data.DataAsOf + (hourly ? 2 * Hour : 5 * Day)),
                 data.DataAsOf, data.FetchedAt, data.Interval, data.ObservationKind, data.DerivedFrom, data.Values.Length, data.Values[^1],
                 indicators, proposal.Action, proposal.Explanation, proposal.ConflictingSignals, proposal.Uncertainty,
